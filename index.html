@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROBLOX KEY SYSTEM</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  background: #080c09;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.container {
+  width: 100%;
+  max-width: 410px;
+  background: #101812;
+  border: 1px solid #1e572d;
+  border-radius: 18px;
+  padding: 30px 24px;
+  text-align: center;
+  box-shadow: 0 0 35px #00ff3620;
+}
+.logo {
+  font-size: 42px;
+  margin-bottom: 12px;
+}
+h1 {
+  color: #39ff70;
+  font-size: 25px;
+  letter-spacing: 1px;
+}
+.subtitle {
+  color: #91a596;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.line {
+  height: 1px;
+  background: #24452c;
+  margin: 25px 0;
+}
+h2 {
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+.description {
+  color: #9aa99d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+button {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  margin-top: 25px;
+  background: #25e65a;
+  color: #061109;
+  font-weight: bold;
+  font-size: 15px;
+  cursor: pointer;
+}
+button:active {
+  transform: scale(.98);
+}
+.status {
+  margin-top: 16px;
+  color: #8b9a8e;
+  font-size: 12px;
+}
+.footer {
+  margin-top: 28px;
+  color: #39ff70;
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="logo">🔑</div>
+  <h1>ROBLOX KEY SYSTEM</h1>
+  <p class="subtitle">SECURE ACCESS • KEY GENERATOR</p>
+
+  <div class="line"></div>
+
+  <h2>Obtenha sua Key</h2>
+  <p class="description">
+    Bem-vindo ao sistema oficial de Keys.
+    Gere sua chave de acesso gratuita para o ROBLOX Script.
+  </p>
+
+  <button onclick="gerarKey()">
+    GERAR MINHA KEY
+  </button>
+
+  <p class="status" id="status">
+    Sistema aguardando conexão...
+  </p>
+
+  <div class="footer">
+    DEVELOPED BY TOM
+  </div>
+</div>
+
+<script>
+function gerarKey() {
+  document.getElementById("status").textContent =
+    "A integração com o servidor será configurada em breve.";
+}
+</script>
+</body>
+</html>
