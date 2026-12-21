@@ -4,140 +4,133 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ACCESS KEY SYSTEM</title>
+<title>BOBLOX KEY SYSTEM</title>
 
 <style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
 }
 
-body {
-  background: #080c09;
-  color: white;
-  font-family: Arial, sans-serif;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
+body{
+  background:#080c09;
+  color:white;
+  font-family:Arial,sans-serif;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
 }
 
-.container {
-  width: 100%;
-  max-width: 420px;
-  background: #101812;
-  border: 1px solid #245c32;
-  border-radius: 18px;
-  padding: 25px;
-  box-shadow: 0 0 35px #00ff3620;
+.container{
+  width:100%;
+  max-width:420px;
+  background:#101812;
+  border:1px solid #245c32;
+  border-radius:18px;
+  padding:25px;
+  box-shadow:0 0 35px #00ff3620;
 }
 
-.admin {
-  background: #0b120d;
-  border: 1px solid #24452c;
-  border-radius: 12px;
-  padding: 15px;
-  margin-bottom: 25px;
+.admin{
+  background:#0b120d;
+  border:1px solid #24452c;
+  border-radius:12px;
+  padding:15px;
+  margin-bottom:25px;
 }
 
-.admin h3 {
-  color: #39ff70;
-  font-size: 14px;
-  margin-bottom: 12px;
+.admin h3{
+  color:#39ff70;
+  font-size:14px;
+  margin-bottom:12px;
 }
 
-input {
-  width: 100%;
-  padding: 13px;
-  background: #080c09;
-  color: white;
-  border: 1px solid #31583a;
-  border-radius: 8px;
-  outline: none;
-  margin-bottom: 10px;
-  font-size: 15px;
+input{
+  width:100%;
+  padding:13px;
+  background:#080c09;
+  color:white;
+  border:1px solid #31583a;
+  border-radius:8px;
+  outline:none;
+  margin-bottom:10px;
+  font-size:15px;
 }
 
-button {
-  width: 100%;
-  padding: 14px;
-  border: 0;
-  border-radius: 9px;
-  background: #25e65a;
-  color: #061109;
-  font-weight: bold;
-  cursor: pointer;
-  font-size: 14px;
+button{
+  width:100%;
+  padding:14px;
+  border:0;
+  border-radius:9px;
+  background:#25e65a;
+  color:#061109;
+  font-weight:bold;
+  cursor:pointer;
+  font-size:14px;
 }
 
-.secondary {
-  background: #19251c;
-  color: #39ff70;
-  border: 1px solid #285c32;
+.secondary{
+  background:#19251c;
+  color:#39ff70;
+  border:1px solid #285c32;
 }
 
-.logo {
-  text-align: center;
-  font-size: 42px;
-  margin-bottom: 10px;
+.logo{
+  text-align:center;
+  font-size:42px;
+  margin-bottom:10px;
 }
 
-h1 {
-  text-align: center;
-  color: #39ff70;
-  font-size: 24px;
+h1{
+  text-align:center;
+  color:#39ff70;
+  font-size:24px;
 }
 
-.subtitle {
-  text-align: center;
-  color: #91a596;
-  font-size: 11px;
-  margin-top: 7px;
+.subtitle{
+  text-align:center;
+  color:#91a596;
+  font-size:11px;
+  margin-top:7px;
 }
 
-.line {
-  height: 1px;
-  background: #24452c;
-  margin: 22px 0;
+.line{
+  height:1px;
+  background:#24452c;
+  margin:22px 0;
 }
 
-h2 {
-  text-align: center;
-  margin-bottom: 10px;
+h2{
+  text-align:center;
+  margin-bottom:10px;
 }
 
-.description {
-  text-align: center;
-  color: #9aa99d;
-  font-size: 14px;
-  line-height: 1.5;
-  margin-bottom: 20px;
+.description{
+  text-align:center;
+  color:#9aa99d;
+  font-size:14px;
+  line-height:1.5;
+  margin-bottom:20px;
 }
 
-.footer {
-  text-align: center;
-  color: #39ff70;
-  font-size: 12px;
-  margin-top: 25px;
+.footer{
+  text-align:center;
+  color:#39ff70;
+  font-size:12px;
+  margin-top:25px;
 }
 
-button:hover {
-  filter: brightness(1.1);
-}
-
-.message {
-  display: none;
-  color: #9aa99d;
-  text-align: center;
-  font-size: 12px;
-  margin-top: 12px;
+button:hover{
+  filter:brightness(1.1);
 }
 </style>
 </head>
 
 <body>
+
 <div class="container">
 
   <div class="admin">
@@ -150,21 +143,20 @@ button:hover {
       maxlength="6"
     >
 
-    <button class="secondary" onclick="adminLogin()">
+    <button
+      class="secondary"
+      onclick="adminLogin()"
+    >
       ACESSAR COM CÓDIGO
     </button>
-
-    <p class="message" id="adminMessage">
-      A validação administrativa ainda não está conectada.
-    </p>
   </div>
 
   <div class="logo">🔑</div>
 
-  <h1>ACCESS KEY SYSTEM</h1>
+  <h1>BOBLOX KEY SYSTEM</h1>
 
   <p class="subtitle">
-    SECURE ACCESS • KEY PORTAL
+    SECURE ACCESS • KEY GENERATOR
   </p>
 
   <div class="line"></div>
@@ -173,7 +165,7 @@ button:hover {
 
   <p class="description">
     Complete as etapas necessárias para receber
-    sua chave de acesso.
+    sua chave de acesso ao ROBLOX TARGET PRO.
   </p>
 
   <button onclick="goToTasks()">
@@ -181,26 +173,25 @@ button:hover {
   </button>
 
   <div class="footer">
-    DEVELOPER TOM
+    DEVELOPED BY TOM
   </div>
 
 </div>
 
 <script>
-function goToTasks() {
+function goToTasks(){
   window.location.href = "tasks.html";
 }
 
-function adminLogin() {
-  const code = document.getElementById("adminCode").value.trim();
-  const message = document.getElementById("adminMessage");
+function adminLogin(){
+  const code = document.getElementById("adminCode").value;
 
-  if (!/^[A-Z0-9]{6}$/i.test(code)) {
-    alert("Digite um código de exatamente 6 caracteres.");
+  if(!/^[A-Z0-9]{6}$/.test(code)){
+    alert("O código deve conter exatamente 6 caracteres.");
     return;
   }
 
-  message.style.display = "block";
+  alert("Validação administrativa ainda não configurada.");
 }
 </script>
 
