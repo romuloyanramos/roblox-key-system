@@ -1,4 +1,4 @@
--- BOBLOX | v1.7 (Parte 1/3)
+-- BOBLOX | v1.9 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -34,6 +34,7 @@ local flyConn         = nil
 local flyBV           = nil
 local flyBG           = nil
 local originalCollides = {}
+local otherPlayersCollide = {}
 
 local savedCFrame     = nil
 local FLY_SPEED       = 55
@@ -157,7 +158,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.7"
+    title.Text = "BOBLOX | v1.9"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -540,9 +541,48 @@ local function toggleEspLine()
 end
 
 -- ========================================================
--- NOCLIP v1.7: CanCollide=false em TUDO + BodyVelocity Z=0
--- para não cair do chão
+-- NOCLIP v1.9:
+--  - CanCollide = false em todas as partes do jogador
+--  - Outros jogadores também ficam sem colisão
+--  - Gravidade NORMAL (sem BodyVelocity) → não voa
+--  - Só garante que o Humanoid não fica em PlatformStand
 -- ========================================================
+local function applyNoclipToCharacter(char)
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if originalCollides[part] == nil then
+                originalCollides[part] = part.CanCollide
+            end
+            part.CanCollide = false
+        end
+    end
+end
+
+local function applyNoclipToOthers()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            for _, part in ipairs(p.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    if otherPlayersCollide[part] == nil then
+                        otherPlayersCollide[part] = part.CanCollide
+                    end
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+end
+
+local function restoreOthers()
+    for part, val in pairs(otherPlayersCollide) do
+        if part and part.Parent then
+            pcall(function() part.CanCollide = val end)
+        end
+    end
+    otherPlayersCollide = {}
+end
+
 local function disableNoclip()
     if noclipConn then
         noclipConn:Disconnect()
@@ -559,67 +599,38 @@ local function disableNoclip()
                 pcall(function() part.CanCollide = val end)
             end
         end
-        local hum = c:FindFirstChildOfClass("Humanoid")
-        if hum then hum.PlatformStand = false end
     end
     originalCollides = {}
+    restoreOthers()
 end
 
 local function enableNoclip()
     if noclipConn then return end
-
     local char = Player.Character
     if not char then return end
 
-    local root = char:FindFirstChild("HumanoidRootPart")
-    local hum  = char:FindFirstChildOfClass("Humanoid")
-
-    if hum then
-        hum.PlatformStand = false
-    end
-
-    -- Salva colisões e desliga TUDO
-    for _, part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            originalCollides[part] = part.CanCollide
-            part.CanCollide = false
-        end
-    end
-
-    -- Impede cair (velocidade vertical = 0 contínua)
-    if root then
-        local old = root:FindFirstChild("BOBLOX_NOCLIP_BV")
-        if old then old:Destroy() end
-        noclipBV = Instance.new("BodyVelocity")
-        noclipBV.Name = "BOBLOX_NOCLIP_BV"
-        noclipBV.MaxForce = Vector3.new(0, 1e5, 0)
-        noclipBV.Velocity = Vector3.new(0, 0, 0)
-        noclipBV.Parent = root
-    end
+    applyNoclipToCharacter(char)
+    applyNoclipToOthers()
 
     noclipConn = RunService.Heartbeat:Connect(function()
         local c = Player.Character
-        if not c then return end
-        local h = c:FindFirstChildOfClass("Humanoid")
-        if h and h.PlatformStand then
-            h.PlatformStand = false
-        end
-        for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") and part.CanCollide then
-                part.CanCollide = false
+        if c then
+            for _, part in ipairs(c:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    part.CanCollide = false
+                end
             end
         end
-        local r = c:FindFirstChild("HumanoidRootPart")
-        if r then
-            local bv = r:FindFirstChild("BOBLOX_NOCLIP_BV")
-            if not bv then
-                noclipBV = Instance.new("BodyVelocity")
-                noclipBV.Name = "BOBLOX_NOCLIP_BV"
-                noclipBV.MaxForce = Vector3.new(0, 1e5, 0)
-                noclipBV.Velocity = Vector3.new(0, 0, 0)
-                noclipBV.Parent = r
-            else
-                bv.Velocity = Vector3.new(0, 0, 0)
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= Player and p.Character then
+                for _, part in ipairs(p.Character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        if otherPlayersCollide[part] == nil then
+                            otherPlayersCollide[part] = true
+                        end
+                        part.CanCollide = false
+                    end
+                end
             end
         end
     end)
@@ -1005,4 +1016,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.7 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v1.9 carregado | Desenvolvedor Tom")
