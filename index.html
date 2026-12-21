@@ -4,13 +4,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ROBLOX KEY SYSTEM</title>
+<title>BOBLOX KEY SYSTEM</title>
+
 <style>
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
+
 body {
   background: #080c09;
   color: white;
@@ -19,105 +21,252 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 18px;
 }
+
 .container {
   width: 100%;
-  max-width: 410px;
+  max-width: 420px;
   background: #101812;
-  border: 1px solid #1e572d;
+  border: 1px solid #245c32;
   border-radius: 18px;
-  padding: 30px 24px;
-  text-align: center;
+  padding: 25px;
   box-shadow: 0 0 35px #00ff3620;
 }
-.logo {
-  font-size: 42px;
+
+.admin {
+  background: #0b120d;
+  border: 1px solid #24452c;
+  border-radius: 12px;
+  padding: 15px;
+  margin-bottom: 25px;
+}
+
+.admin h3 {
+  color: #39ff70;
+  font-size: 14px;
   margin-bottom: 12px;
 }
-h1 {
-  color: #39ff70;
-  font-size: 25px;
-  letter-spacing: 1px;
+
+input {
+  width: 100%;
+  padding: 13px;
+  background: #080c09;
+  color: white;
+  border: 1px solid #31583a;
+  border-radius: 8px;
+  outline: none;
+  margin-bottom: 10px;
+  font-size: 15px;
 }
-.subtitle {
-  color: #91a596;
-  font-size: 12px;
+
+button {
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #25e65a;
+  color: #061109;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
   margin-top: 8px;
 }
+
+.secondary {
+  background: #19251c;
+  color: #39ff70;
+  border: 1px solid #285c32;
+}
+
+.logo {
+  text-align: center;
+  font-size: 42px;
+  margin-bottom: 10px;
+}
+
+h1 {
+  text-align: center;
+  color: #39ff70;
+  font-size: 24px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #91a596;
+  font-size: 11px;
+  margin-top: 7px;
+}
+
 .line {
   height: 1px;
   background: #24452c;
-  margin: 25px 0;
+  margin: 22px 0;
 }
+
 h2 {
-  font-size: 20px;
+  text-align: center;
   margin-bottom: 10px;
 }
+
 .description {
+  text-align: center;
   color: #9aa99d;
   font-size: 14px;
   line-height: 1.5;
 }
-button {
-  width: 100%;
-  padding: 16px;
-  border: none;
+
+#status {
+  text-align: center;
+  color: #9aa99d;
+  font-size: 12px;
+  margin-top: 15px;
+}
+
+#keyResult {
+  display: none;
+  margin-top: 18px;
+  padding: 15px;
+  background: #080c09;
+  border: 1px solid #39ff70;
   border-radius: 10px;
-  margin-top: 25px;
-  background: #25e65a;
-  color: #061109;
+  text-align: center;
+}
+
+#keyText {
+  color: #39ff70;
+  font-size: 19px;
   font-weight: bold;
-  font-size: 15px;
-  cursor: pointer;
+  letter-spacing: 2px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
 }
-button:active {
-  transform: scale(.98);
-}
-.status {
-  margin-top: 16px;
-  color: #8b9a8e;
+
+.expiry {
+  color: #9aa99d;
   font-size: 12px;
 }
+
 .footer {
-  margin-top: 28px;
+  text-align: center;
   color: #39ff70;
   font-size: 12px;
+  margin-top: 25px;
 }
 </style>
 </head>
+
 <body>
+
 <div class="container">
+
+  <div class="admin">
+    <h3>🔐 ADMIN / VIP ACCESS</h3>
+
+    <input
+      id="adminCode"
+      type="password"
+      placeholder="Código administrativo"
+      maxlength="6"
+    >
+
+    <button class="secondary" onclick="adminLogin()">
+      ACESSAR COM CÓDIGO
+    </button>
+  </div>
+
   <div class="logo">🔑</div>
-  <h1>ROBLOX KEY SYSTEM</h1>
+
+  <h1>BOBLOX KEY SYSTEM</h1>
   <p class="subtitle">SECURE ACCESS • KEY GENERATOR</p>
 
   <div class="line"></div>
 
   <h2>Obtenha sua Key</h2>
+
   <p class="description">
-    Bem-vindo ao sistema oficial de Keys.
-    Gere sua chave de acesso gratuita para o ROBLOX Script.
+    Gere gratuitamente sua chave de acesso
+    ao ROBLOX TARGET PRO script.
   </p>
 
-  <button onclick="gerarKey()">
-    GERAR MINHA KEY
+  <button onclick="getKey()">
+    GET FREE KEY
   </button>
 
-  <p class="status" id="status">
-    Sistema aguardando conexão...
-  </p>
+  <div id="keyResult">
+    <p style="color:#39ff70">SUA KEY FOI GERADA!</p>
+    <div id="keyText"></div>
+    <p class="expiry" id="expiry"></p>
+
+    <button class="secondary" onclick="copyKey()">
+      COPIAR KEY
+    </button>
+  </div>
+
+  <p id="status">Sistema aguardando...</p>
 
   <div class="footer">
     DEVELOPED BY TOM
   </div>
+
 </div>
 
 <script>
-function gerarKey() {
+let currentKey = "";
+
+function generateKey() {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let key = "";
+
+  for (let i = 0; i < 16; i++) {
+    key += chars[Math.floor(Math.random() * chars.length)];
+  }
+
+  return key.match(/.{1,4}/g).join("-");
+}
+
+function getKey() {
+  currentKey = generateKey();
+
+  const expiration = Date.now() + (24 * 60 * 60 * 1000);
+
+  document.getElementById("keyText").textContent = currentKey;
+
+  document.getElementById("expiry").textContent =
+    "Expira em: " + new Date(expiration).toLocaleString("pt-BR");
+
+  document.getElementById("keyResult").style.display = "block";
+
   document.getElementById("status").textContent =
-    "A integração com o servidor será configurada em breve.";
+    "Key gerada com sucesso! (Demonstração)";
+}
+
+async function copyKey() {
+  if (!currentKey) return;
+
+  try {
+    await navigator.clipboard.writeText(currentKey);
+    document.getElementById("status").textContent =
+      "Key copiada com sucesso!";
+  } catch {
+    document.getElementById("status").textContent =
+      "Não foi possível copiar automaticamente.";
+  }
+}
+
+function adminLogin() {
+  const code = document.getElementById("adminCode").value;
+
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    document.getElementById("status").textContent =
+      "Código deve ter 6 caracteres.";
+    return;
+  }
+
+  document.getElementById("status").textContent =
+    "Demonstração: validação administrativa não configurada.";
 }
 </script>
+
 </body>
 </html>
