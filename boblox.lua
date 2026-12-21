@@ -1,4 +1,4 @@
--- BOBLOX | v1.5 (Parte 1/3)
+-- BOBLOX | v1.6 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -158,7 +158,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.5"
+    title.Text = "BOBLOX | v1.6"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -224,7 +224,6 @@ local function buildGUI()
     footer.ZIndex = 42
     footer.Parent = win
 
-    -- ÁREA DE CONTEÚDO
     local viewport = Instance.new("Frame")
     viewport.Name = "Viewport"
     viewport.Size = UDim2.new(1, -26, 1, -72)
@@ -243,7 +242,6 @@ local function buildGUI()
     content.ZIndex = 41
     content.Parent = viewport
 
-    -- TRILHO DA BARRA DE ROLAGEM
     local scrollTrack = Instance.new("Frame")
     scrollTrack.Name = "ScrollTrack"
     scrollTrack.Size = UDim2.new(0, 10, 1, 0)
@@ -255,7 +253,6 @@ local function buildGUI()
     scrollTrack.Parent = win
     corner(scrollTrack, 5)
 
-    -- BOTÃO DA BARRA (arrastável)
     local scrollThumb = Instance.new("TextButton")
     scrollThumb.Name = "ScrollThumb"
     scrollThumb.Size = UDim2.new(1, 0, 0, 40)
@@ -336,7 +333,6 @@ local function buildGUI()
         return t
     end
 
-    -- ROLAGEM
     local scrollY = 0
     local scrollingTouch = false
     local scrollStartY, scrollStartOffset
@@ -383,7 +379,6 @@ local function buildGUI()
         end
     end)
 
-    -- ARRASTO DA BARRA DE ROLAGEM (botão real)
     local thumbDragging = false
     local thumbStartY, thumbStartScroll
 
@@ -413,8 +408,8 @@ local function buildGUI()
     end)
 
     UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch
-            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
             thumbDragging = false
         end
     end)
@@ -546,35 +541,53 @@ local function toggleEspLine()
 end
 
 -- ========================================================
--- NOCLIP CORRIGIDO (PlatformStand + CanCollide em TUDO)
+-- NOCLIP CORRIGIDO (sem PlatformStand, sem cair do chão)
 -- ========================================================
-local function enableNoclip()
-    if noclipConn then return end
-
+local function applyNoclipOnce()
     local char = Player.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum.PlatformStand = true
-        end
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
-                originalCollides[part] = part.CanCollide
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.PlatformStand = false
+    end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if part.Name == "HumanoidRootPart" then
+                part.CanCollide = true
+            else
+                if originalCollides[part] == nil then
+                    originalCollides[part] = part.CanCollide
+                end
                 part.CanCollide = false
             end
         end
     end
+end
 
+local function enableNoclip()
+    if noclipConn then return end
+    applyNoclipOnce()
     noclipConn = RunService.Heartbeat:Connect(function()
         local c = Player.Character
         if not c then return end
-        local h = c:FindFirstChildOfClass("Humanoid")
-        if h and not h.PlatformStand then
-            h.PlatformStand = true
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum and hum.PlatformStand then
+            hum.PlatformStand = false
         end
         for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") and part.CanCollide then
-                part.CanCollide = false
+            if part:IsA("BasePart") then
+                if part.Name == "HumanoidRootPart" then
+                    if not part.CanCollide then
+                        part.CanCollide = true
+                    end
+                else
+                    if part.CanCollide then
+                        if originalCollides[part] == nil then
+                            originalCollides[part] = true
+                        end
+                        part.CanCollide = false
+                    end
+                end
             end
         end
     end)
@@ -588,9 +601,7 @@ local function disableNoclip()
     local c = Player.Character
     if c then
         local h = c:FindFirstChildOfClass("Humanoid")
-        if h then
-            h.PlatformStand = false
-        end
+        if h then h.PlatformStand = false end
     end
     for part, val in pairs(originalCollides) do
         if part and part.Parent then
@@ -980,4 +991,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.5 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v1.6 carregado | Desenvolvedor Tom")
