@@ -1,7 +1,4 @@
--- BOBLOX | v1.1
--- Painel para [FPS] Um Toque
--- Compatível com Delta Executor (Mobile e PC)
-
+-- BOBLOX | v1.2 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -16,27 +13,27 @@ local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOnug_Cs4dAmhk"
 local SITE_URL   = "https://romuloyanramos.github.io/roblox-key-system/"
 
 local requestFunction = request or http_request
+local DrawingAPI = Drawing
 
--- ============================================================
--- ESTADO GLOBAL
--- ============================================================
 local authenticated   = false
 local espEnabled      = false
+local espLineEnabled  = false
 local speedEnabled    = false
 local jumpEnabled     = false
 local noclipEnabled   = false
 local aimbotEnabled   = false
 
 local espObjects      = {}
+local espLines        = {}
+local espLineConn     = nil
 local noclipConn      = nil
 local aimbotConn      = nil
 local originalCollides = {}
 
+local savedCFrame     = nil
+
 local gui, orb, win
 
--- ============================================================
--- PARENT ROBUSTO
--- ============================================================
 local function pickParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -47,9 +44,6 @@ local function pickParent()
     return Player:WaitForChild("PlayerGui")
 end
 
--- ============================================================
--- CONSTRUÇÃO DA GUI
--- ============================================================
 local function buildGUI()
     local parent = pickParent()
     local old = parent:FindFirstChild("BOBLOX")
@@ -68,9 +62,7 @@ local function buildGUI()
         c.Parent = obj
     end
 
-    -- ========================================================
     -- BOTÃO FLUTUANTE "B"
-    -- ========================================================
     orb = Instance.new("TextButton")
     orb.Name = "BOBLOX_ORB"
     orb.Size = UDim2.fromOffset(55, 55)
@@ -131,13 +123,11 @@ local function buildGUI()
         end
     end)
 
-    -- ========================================================
-    -- JANELA PRINCIPAL
-    -- ========================================================
+    -- JANELA
     win = Instance.new("Frame")
     win.Name = "BOBLOX_WIN"
-    win.Size = UDim2.fromOffset(300, 380)
-    win.Position = UDim2.new(0.5, -150, 0.5, -190)
+    win.Size = UDim2.fromOffset(300, 400)
+    win.Position = UDim2.new(0.5, -150, 0.5, -200)
     win.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
     win.Active = true
     win.ClipsDescendants = true
@@ -161,9 +151,9 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX"
+    title.Text = "BOBLOX | v1.2"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
-    title.TextSize = 20
+    title.TextSize = 19
     title.Font = Enum.Font.GothamBold
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.ZIndex = 42
@@ -185,7 +175,6 @@ local function buildGUI()
     closeBtn.MouseButton1Click:Connect(function() win.Visible = false end)
     orb.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
 
-    -- Arrasto da janela (pelo título)
     local dragging, dragStart, startPos
 
     titleBar.InputBegan:Connect(function(input)
@@ -215,12 +204,23 @@ local function buildGUI()
         end
     end)
 
-    -- ========================================================
-    -- ÁREA DE CONTEÚDO (posicionamento manual)
-    -- ========================================================
+    -- RODAPÉ FIXO "Desenvolvedor Tom"
+    local footer = Instance.new("TextLabel")
+    footer.Name = "Footer"
+    footer.Size = UDim2.new(1, 0, 0, 20)
+    footer.Position = UDim2.new(0, 0, 1, -22)
+    footer.BackgroundTransparency = 1
+    footer.Text = "Desenvolvedor Tom"
+    footer.TextColor3 = Color3.fromRGB(45, 255, 110)
+    footer.TextSize = 11
+    footer.Font = Enum.Font.Gotham
+    footer.ZIndex = 42
+    footer.Parent = win
+
+    -- ÁREA DE CONTEÚDO
     local viewport = Instance.new("Frame")
     viewport.Name = "Viewport"
-    viewport.Size = UDim2.new(1, -20, 1, -54)
+    viewport.Size = UDim2.new(1, -20, 1, -72)
     viewport.Position = UDim2.fromOffset(10, 46)
     viewport.BackgroundTransparency = 1
     viewport.ClipsDescendants = true
@@ -303,9 +303,6 @@ local function buildGUI()
         return t
     end
 
-    -- ========================================================
-    -- ROLAGEM POR ARRASTO
-    -- ========================================================
     local scrollY = 0
     local scrollingTouch = false
     local scrollStartY, scrollStartOffset
@@ -343,14 +340,11 @@ local function buildGUI()
         end
     end)
 
-    -- ========================================================
-    -- PERSONAGEM
-    -- ========================================================
     local function getHumanoid()
         local c = Player.Character
         return c and c:FindFirstChildOfClass("Humanoid")
     end
--- ESP
+-- ESP (Highlight)
 local function removeESP(player)
     if espObjects[player] then
         espObjects[player]:Destroy()
@@ -393,6 +387,83 @@ local function toggleESP()
     end
     if espBtn then
         espBtn.Text = "ESP: " .. (espEnabled and "ON" or "OFF")
+    end
+end
+
+-- ESP LINHA (Drawing API, independente do ESP normal)
+local function clearEspLines()
+    for _, line in pairs(espLines) do
+        pcall(function() line:Remove() end)
+    end
+    espLines = {}
+    if espLineConn then
+        espLineConn:Disconnect()
+        espLineConn = nil
+    end
+end
+
+local function renderEspLines()
+    if not DrawingAPI then return end
+    local vp = Camera.ViewportSize
+    local center = Vector2.new(vp.X / 2, vp.Y)
+    local usedPlayers = {}
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum and hum.Health > 0 then
+                usedPlayers[p] = true
+                local pos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local targetPos = Vector2.new(pos.X, pos.Y)
+                    local line = espLines[p]
+                    if not line then
+                        line = DrawingAPI.new("Line")
+                        line.Color = Color3.fromRGB(45, 255, 110)
+                        line.Thickness = 1.5
+                        line.Transparency = 1
+                        espLines[p] = line
+                    end
+                    line.From = center
+                    line.To = targetPos
+                    line.Visible = true
+                else
+                    local line = espLines[p]
+                    if line then line.Visible = false end
+                end
+            end
+        end
+    end
+
+    -- Remove linhas de jogadores que sumiram
+    for p, line in pairs(espLines) do
+        if not usedPlayers[p] then
+            pcall(function() line:Remove() end)
+            espLines[p] = nil
+        end
+    end
+end
+
+local espLineBtn
+local function toggleEspLine()
+    espLineEnabled = not espLineEnabled
+    if espLineEnabled then
+        if not DrawingAPI then
+            espLineEnabled = false
+            if espLineBtn then
+                espLineBtn.Text = "ESP LINHA: SEM SUPORTE"
+            end
+            return
+        end
+        if not espLineConn then
+            espLineConn = RunService.RenderStepped:Connect(renderEspLines)
+        end
+    else
+        clearEspLines()
+    end
+    if espLineBtn then
+        espLineBtn.Text = "ESP LINHA: " .. (espLineEnabled and "ON" or "OFF")
     end
 end
 
@@ -536,6 +607,7 @@ local function verifyKey()
         makeLabel("Jogador: " .. Player.Name, Color3.fromRGB(45, 255, 110), 13)
 
         espBtn = makeButton("ESP: OFF", toggleESP)
+        espLineBtn = makeButton("ESP LINHA: OFF", toggleEspLine)
 
         local speedBtn
         speedBtn = makeButton("VELOCIDADE: OFF", function()
@@ -564,10 +636,40 @@ local function verifyKey()
         end)
 
         local aimBtn
-        aimBtn = makeButton("AIMBOT: OFF", function()
-            aimbotEnabled = not aimbotEnabled
-            if aimbotEnabled then startAimbot() else stopAimbot() end
-            aimBtn.Text = "AIMBOT: " .. (aimbotEnabled and "ON" or "OFF")
+        aimBtn = makeButton("AIMBOT: EM DESENVOLVIMENTO", nil,
+            Color3.fromRGB(30, 30, 30),
+            Color3.fromRGB(120, 140, 125)
+        )
+        aimBtn.AutoButtonColor = false
+
+        -- TELEPORT: salvar e voltar
+        local tpStatus = makeLabel("Local: não salvo", Color3.fromRGB(200, 200, 120), 12)
+
+        makeButton("SALVAR LOCAL", function()
+            local char = Player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if root then
+                savedCFrame = root.CFrame
+                tpStatus.Text = string.format("Salvo: %.1f, %.1f, %.1f",
+                    root.Position.X, root.Position.Y, root.Position.Z)
+            else
+                tpStatus.Text = "Sem personagem"
+            end
+        end)
+
+        makeButton("TELEPORTAR", function()
+            if not savedCFrame then
+                tpStatus.Text = "Nenhum local salvo"
+                return
+            end
+            local char = Player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if root then
+                char:PivotTo(savedCFrame)
+                tpStatus.Text = "Teleportado"
+            else
+                tpStatus.Text = "Sem personagem"
+            end
         end)
 
         makeButton(
@@ -604,6 +706,10 @@ end
 
     Players.PlayerRemoving:Connect(function(p)
         removeESP(p)
+        if espLines[p] then
+            pcall(function() espLines[p]:Remove() end)
+            espLines[p] = nil
+        end
     end)
 
     Player.CharacterAdded:Connect(function()
@@ -638,4 +744,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.1 carregado")
+print("[BOBLOX] v1.2 carregado | Desenvolvedor Tom")
