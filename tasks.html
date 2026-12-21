@@ -174,7 +174,7 @@ button:disabled {
 
   <div class="task">
     <h2>04 — GET YOUR KEY</h2>
-    <p>Conclua as etapas para liberar sua Key demonstrativa.</p>
+    <p>Conclua as etapas para liberar sua Key.</p>
     <button id="continueButton" onclick="finish()" disabled>
       PROSSEGUIR
     </button>
@@ -188,10 +188,17 @@ button:disabled {
 </div>
 
 <script>
+const API_URL =
+"https://zisdhomfkajbxaapkhkq.supabase.co/functions/v1/roblox-api";
+
+const SUPABASE_PUBLIC_KEY =
+"sb_publishable_uTn_O_RPJ86eu2-z8uOnug_Cs4dAmhk";
+
 let adDone = false;
 let discordDone = false;
 let adRunning = false;
 let discordRunning = false;
+let generating = false;
 let generatedKey = "";
 
 function countdown(seconds, display, callback) {
@@ -276,34 +283,90 @@ function startDiscord() {
   });
 }
 
-function finish() {
-  if (!adDone || !discordDone) return;
+async function finish() {
+  if (!adDone || !discordDone || generating) return;
 
-  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const playerId = prompt(
+    "Digite seu Roblox UserId para vincular sua Key:"
+  );
 
-  generatedKey = "FREEKEY_";
+  if (playerId === null) return;
 
-  for (let i = 0; i < 32; i++) {
-    generatedKey += chars[Math.floor(Math.random() * chars.length)];
+  if (!/^[0-9]{1,20}$/.test(playerId.trim())) {
+    document.getElementById("status").textContent =
+      "Digite um Roblox UserId numérico válido.";
+    return;
   }
 
-  document.getElementById("keyResult").innerHTML = `
-    <div style="margin-top:15px;">
-      <strong>${generatedKey}</strong>
-    </div>
+  generating = true;
 
-    <button class="copy-button" onclick="copyKey()">
-      COPY KEY
-    </button>
-  `;
+  const button = document.getElementById("continueButton");
+  const status = document.getElementById("status");
+  const result = document.getElementById("keyResult");
 
-  document.getElementById("status").textContent =
-    "Key demonstrativa gerada!";
+  button.disabled = true;
+  button.textContent = "GERANDO KEY...";
+  status.textContent = "Conectando ao servidor...";
 
-  document.getElementById("continueButton").textContent =
-    "KEY GERADA";
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_PUBLIC_KEY
+      },
+      body: JSON.stringify({
+        action: "generate",
+        player_id: playerId.trim()
+      })
+    });
 
-  document.getElementById("continueButton").disabled = true;
+    const data = await response.json();
+
+    if (!response.ok || data.ok !== true) {
+      throw new Error(data.message || "Erro ao gerar Key.");
+    }
+
+    const key =
+      data.key ||
+      data.data?.key ||
+      data.result?.key;
+
+    if (!key || typeof key !== "string") {
+      throw new Error("A API não retornou uma Key.");
+    }
+
+    generatedKey = key;
+
+    result.innerHTML = `
+      <div style="margin-top:15px;">
+        <strong id="generatedKey"></strong>
+      </div>
+
+      <button class="copy-button" onclick="copyKey()">
+        COPY KEY
+      </button>
+    `;
+
+    document.getElementById("generatedKey").textContent =
+      generatedKey;
+
+    status.textContent = "Key gerada com sucesso!";
+
+    button.textContent = "KEY GERADA";
+
+  } catch (error) {
+    console.error("BOBLOX:", error);
+
+    status.textContent =
+      "Erro: " + error.message;
+
+    button.textContent = "TENTAR NOVAMENTE";
+    button.disabled = false;
+
+  } finally {
+    generating = false;
+  }
 }
 
 async function copyKey() {
@@ -314,6 +377,7 @@ async function copyKey() {
 
     document.getElementById("status").textContent =
       "Key copiada com sucesso!";
+
   } catch (error) {
     document.getElementById("status").textContent =
       "Não foi possível copiar. Tente pelo navegador.";
