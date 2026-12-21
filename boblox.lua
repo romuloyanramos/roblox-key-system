@@ -1,4 +1,4 @@
--- BOBLOX | v2.0 (Parte 1/3)
+-- BOBLOX | v2.1 (Parte 1/5)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -15,26 +15,27 @@ local SITE_URL   = "https://romuloyanramos.github.io/roblox-key-system/"
 local requestFunction = request or http_request
 local DrawingAPI = Drawing
 
-local authenticated   = false
-local espEnabled      = false
-local espLineEnabled  = false
-local speedEnabled    = false
-local jumpEnabled     = false
-local noclipEnabled   = false
-local aimbotEnabled   = false
-local flyEnabled      = false
+local authenticated    = false
+local espEnabled       = false
+local espLineEnabled   = false
+local noclipEnabled    = false
+local aimbotEnabled    = false
+local flyEnabled       = false
 local multiJumpEnabled = false
+local invisEnabled     = false
 
-local espObjects      = {}
-local espLines        = {}
-local espLineConn     = nil
-local noclipConn      = nil
-local aimbotConn      = nil
-local flyConn         = nil
-local flyBV           = nil
-local flyBG           = nil
-local originalCollides = {}
-local otherPlayersCollide = {}
+local espObjects           = {}
+local espLines             = {}
+local espLineConn          = nil
+local noclipConn           = nil
+local aimbotConn           = nil
+local flyConn              = nil
+local flyBV                = nil
+local flyBG                = nil
+local originalCollides     = {}
+local otherPlayersCollide  = {}
+local originalTransparency = {}
+local invisConn            = nil
 
 local savedCFrame     = nil
 local FLY_SPEED       = 55
@@ -45,7 +46,6 @@ local currentJump     = 50
 local multiJumpCount  = 0
 local MAX_MULTI_JUMPS = 5
 local multiJumpConn   = nil
-local wasInAir        = false
 
 local gui, orb, win
 
@@ -166,7 +166,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v2.0"
+    title.Text = "BOBLOX | v2.1"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -341,11 +341,8 @@ local function buildGUI()
         return t
     end
 
-    -- ========================================================
-    -- SLIDER (arrastável, com label dinâmica)
-    -- ========================================================
-    local function makeSlider(labelText, minVal, maxVal, currentVal, suffix, onChange)
-        local h = 56
+    local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
+        local h = 64
         local y = nextPosition(h)
 
         local container = Instance.new("Frame")
@@ -358,10 +355,10 @@ local function buildGUI()
         corner(container, 8)
 
         local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(1, -10, 0, 20)
-        label.Position = UDim2.fromOffset(8, 2)
+        label.Size = UDim2.new(1, -70, 0, 22)
+        label.Position = UDim2.fromOffset(8, 4)
         label.BackgroundTransparency = 1
-        label.Text = labelText .. " " .. tostring(currentVal) .. (suffix or "")
+        label.Text = labelText .. " " .. tostring(startVal)
         label.TextColor3 = Color3.fromRGB(45, 255, 110)
         label.TextSize = 13
         label.Font = Enum.Font.GothamBold
@@ -369,11 +366,38 @@ local function buildGUI()
         label.ZIndex = 42
         label.Parent = container
 
+        local minusBtn = Instance.new("TextButton")
+        minusBtn.Size = UDim2.fromOffset(26, 22)
+        minusBtn.Position = UDim2.new(1, -60, 0, 4)
+        minusBtn.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
+        minusBtn.Text = "-"
+        minusBtn.TextColor3 = Color3.fromRGB(45, 255, 110)
+        minusBtn.TextSize = 16
+        minusBtn.Font = Enum.Font.GothamBold
+        minusBtn.Active = true
+        minusBtn.ZIndex = 43
+        minusBtn.Parent = container
+        corner(minusBtn, 4)
+
+        local plusBtn = Instance.new("TextButton")
+        plusBtn.Size = UDim2.fromOffset(26, 22)
+        plusBtn.Position = UDim2.new(1, -30, 0, 4)
+        plusBtn.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
+        plusBtn.Text = "+"
+        plusBtn.TextColor3 = Color3.fromRGB(45, 255, 110)
+        plusBtn.TextSize = 16
+        plusBtn.Font = Enum.Font.GothamBold
+        plusBtn.Active = true
+        plusBtn.ZIndex = 43
+        plusBtn.Parent = container
+        corner(plusBtn, 4)
+
         local track = Instance.new("Frame")
         track.Size = UDim2.new(1, -16, 0, 14)
-        track.Position = UDim2.new(0, 8, 0, 28)
+        track.Position = UDim2.new(0, 8, 0, 36)
         track.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
         track.BorderSizePixel = 0
+        track.Active = true
         track.ZIndex = 42
         track.Parent = container
         corner(track, 7)
@@ -383,6 +407,7 @@ local function buildGUI()
         fill.Position = UDim2.new(0, 0, 0, 0)
         fill.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
         fill.BorderSizePixel = 0
+        fill.Active = false
         fill.ZIndex = 43
         fill.Parent = track
         corner(fill, 7)
@@ -392,17 +417,28 @@ local function buildGUI()
         knob.Position = UDim2.new(0, -10, 0.5, -10)
         knob.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
         knob.BorderSizePixel = 0
+        knob.Active = false
         knob.ZIndex = 44
         knob.Parent = track
         local kc = Instance.new("UICorner")
         kc.CornerRadius = UDim.new(1, 0)
         kc.Parent = knob
 
+        local current = startVal
+
         local function updateVisual(value)
             local t = (value - minVal) / (maxVal - minVal)
+            t = math.clamp(t, 0, 1)
             fill.Size = UDim2.new(t, 0, 1, 0)
             knob.Position = UDim2.new(t, -10, 0.5, -10)
-            label.Text = labelText .. " " .. tostring(value) .. (suffix or "")
+            label.Text = labelText .. " " .. tostring(value)
+        end
+
+        local function applyValue(value)
+            value = math.clamp(math.floor(value + 0.5), minVal, maxVal)
+            current = value
+            updateVisual(value)
+            if onChange then onChange(value) end
         end
 
         local function setFromX(absX)
@@ -411,9 +447,7 @@ local function buildGUI()
             if trackW <= 0 then return end
             local t = math.clamp((absX - trackAbsX) / trackW, 0, 1)
             local value = minVal + (maxVal - minVal) * t
-            value = math.floor(value + 0.5)
-            updateVisual(value)
-            if onChange then onChange(value) end
+            applyValue(value)
         end
 
         local dragging = false
@@ -439,7 +473,15 @@ local function buildGUI()
             end
         end)
 
-        updateVisual(currentVal)
+        minusBtn.MouseButton1Click:Connect(function()
+            applyValue(current - 2)
+        end)
+
+        plusBtn.MouseButton1Click:Connect(function()
+            applyValue(current + 2)
+        end)
+
+        updateVisual(current)
         return container
     end
 
@@ -649,9 +691,8 @@ local function toggleEspLine()
         espLineBtn.Text = "ESP LINHA: " .. (espLineEnabled and "ON" or "OFF")
     end
 end
-
 -- ========================================================
--- NOCLIP (gravidade normal)
+-- NOCLIP
 -- ========================================================
 local function applyNoclipToCharacter(char)
     if not char then return end
@@ -739,6 +780,78 @@ local function enableNoclip()
 end
 
 -- ========================================================
+-- INVISÍVEL
+-- ========================================================
+local function disableInvis()
+    if invisConn then
+        invisConn:Disconnect()
+        invisConn = nil
+    end
+    local c = Player.Character
+    if c then
+        for part, val in pairs(originalTransparency) do
+            if part and part.Parent then
+                pcall(function()
+                    if part:IsA("BasePart") then
+                        part.LocalTransparencyModifier = val
+                    elseif part:IsA("Decal") then
+                        part.Transparency = val
+                    end
+                end)
+            end
+        end
+    end
+    originalTransparency = {}
+end
+
+local function enableInvis()
+    if invisConn then return end
+    local char = Player.Character
+    if not char then return end
+
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("Decal") then
+            if originalTransparency[part] == nil then
+                if part:IsA("BasePart") then
+                    originalTransparency[part] = part.LocalTransparencyModifier
+                else
+                    originalTransparency[part] = part.Transparency
+                end
+            end
+            if part:IsA("BasePart") then
+                part.LocalTransparencyModifier = 1
+            else
+                part.Transparency = 1
+            end
+        end
+    end
+
+    invisConn = RunService.Heartbeat:Connect(function()
+        local c = Player.Character
+        if not c then return end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.LocalTransparencyModifier = 1
+            elseif part:IsA("Decal") then
+                part.Transparency = 1
+            end
+        end
+    end)
+end
+
+local invisBtn
+local function toggleInvis()
+    invisEnabled = not invisEnabled
+    if invisEnabled then
+        enableInvis()
+    else
+        disableInvis()
+    end
+    if invisBtn then
+        invisBtn.Text = "INVISÍVEL: " .. (invisEnabled and "ON" or "OFF")
+    end
+end
+-- ========================================================
 -- FLY
 -- ========================================================
 local function stopFly()
@@ -778,9 +891,6 @@ local function startFly()
     if not root or not hum then return end
 
     stopFly()
-
-    local oldBV = root:FindFirstChild("BOBLOX_FLY")
-    if oldBV then oldBV:Destroy() end
 
     flyBV = Instance.new("BodyVelocity")
     flyBV.Name = "BOBLOX_FLY"
@@ -867,17 +977,15 @@ local function toggleFly()
 end
 
 -- ========================================================
--- PULO MÚLTIPLO
+-- PULO MÚLTIPLO CORRIGIDO
 -- ========================================================
 local function resetMultiJump()
     multiJumpCount = 0
-    wasInAir = false
 end
 
 local function startMultiJump()
     if multiJumpConn then return end
-    multiJumpCount = 0
-    wasInAir = false
+    resetMultiJump()
 
     multiJumpConn = RunService.Heartbeat:Connect(function()
         if not multiJumpEnabled then return end
@@ -888,32 +996,23 @@ local function startMultiJump()
 
         local state = hum:GetState()
         local inAir = (state == Enum.HumanoidStateType.Freefall
-                    or state == Enum.HumanoidStateType.Jumping
-                    or state == Enum.HumanoidStateType.Flying)
+                    or state == Enum.HumanoidStateType.Jumping)
 
-        -- Se tocou o chão → reseta contador
-        if not inAir then
-            if wasInAir then
-                multiJumpCount = 0
-            end
-            wasInAir = false
-        else
-            wasInAir = true
+        if not inAir and multiJumpCount > 0 then
+            multiJumpCount = 0
         end
     end)
 
-    -- Detecta tecla Espaço pressionada no ar
     UserInputService.InputBegan:Connect(function(input, gp)
         if gp then return end
         if not multiJumpEnabled then return end
-        local isJumpKey = (input.KeyCode == Enum.KeyCode.Space)
-                       or (input.UserInputType == Enum.UserInputType.Touch and false)
-        if not isJumpKey then return end
+        if input.KeyCode ~= Enum.KeyCode.Space then return end
 
         local char = Player.Character
         if not char then return end
         local hum = char:FindFirstChildOfClass("Humanoid")
-        if not hum then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not hum or not root then return end
 
         local state = hum:GetState()
         local inAir = (state == Enum.HumanoidStateType.Freefall
@@ -921,11 +1020,8 @@ local function startMultiJump()
 
         if inAir and multiJumpCount < MAX_MULTI_JUMPS then
             multiJumpCount = multiJumpCount + 1
-            local root = char:FindFirstChild("HumanoidRootPart")
-            if root then
-                local oldVel = root.AssemblyLinearVelocity
-                root.AssemblyLinearVelocity = Vector3.new(oldVel.X, currentJump, oldVel.Z)
-            end
+            local oldVel = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(oldVel.X, currentJump, oldVel.Z)
         end
     end)
 end
@@ -951,7 +1047,9 @@ local function toggleMultiJump()
     end
 end
 
--- AIMBOT
+-- ========================================================
+-- AIMBOT (em desenvolvimento)
+-- ========================================================
 local AIM_FOV = 150
 local AIM_SMOOTH = 0.15
 
@@ -998,8 +1096,9 @@ local function stopAimbot()
         aimbotConn = nil
     end
 end
-
+-- ========================================================
 -- AUTENTICAÇÃO
+-- ========================================================
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 local keyBox      = makeTextBox("Digite sua Key")
 local verifyBtn
@@ -1066,15 +1165,13 @@ local function verifyKey()
         espBtn = makeButton("ESP: OFF", toggleESP)
         espLineBtn = makeButton("ESP LINHA: OFF", toggleEspLine)
 
-        -- Slider de Velocidade (16 a 200)
-        makeSlider("VELOCIDADE:", 16, 200, currentSpeed, "", function(v)
+        makeSlider("VELOCIDADE:", 16, 200, currentSpeed, function(v)
             currentSpeed = v
             local h = getHumanoid()
             if h then h.WalkSpeed = v end
         end)
 
-        -- Slider de Pulo (50 a 300)
-        makeSlider("PULO:", 50, 300, currentJump, "", function(v)
+        makeSlider("PULO:", 50, 300, currentJump, function(v)
             currentJump = v
             local h = getHumanoid()
             if h then
@@ -1093,6 +1190,8 @@ local function verifyKey()
         end)
 
         flyBtn = makeButton("VOAR: OFF", toggleFly)
+
+        invisBtn = makeButton("INVISÍVEL: OFF", toggleInvis)
 
         local aimBtn
         aimBtn = makeButton("AIMBOT: EM DESENVOLVIMENTO", nil,
@@ -1129,22 +1228,6 @@ local function verifyKey()
                 tpStatus.Text = "Sem personagem"
             end
         end)
-
-        makeButton(
-            "AUTO-TIRO: EM DESENVOLVIMENTO",
-            nil,
-            Color3.fromRGB(30, 30, 30),
-            Color3.fromRGB(120, 140, 125)
-        )
-
-        makeLabel("Jogadores: " .. #Players:GetPlayers(), Color3.fromRGB(45, 255, 110), 13)
-
-        scrollY = 0
-        clampScroll()
-    else
-        statusLabel.Text = result.message or "Key inválida"
-    end
-end
     verifyBtn = makeButton("VERIFICAR KEY", verifyKey)
     getBtn = makeButton("GET KEY", function()
         pcall(function()
@@ -1188,6 +1271,10 @@ end
             stopFly()
             startFly()
         end
+        if invisEnabled then
+            disableInvis()
+            enableInvis()
+        end
         if espEnabled and authenticated then refreshESP() end
     end)
 end
@@ -1203,4 +1290,20 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.0 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.1 carregado | Desenvolvedor Tom")
+
+        makeButton(
+            "AUTO-TIRO: EM DESENVOLVIMENTO",
+            nil,
+            Color3.fromRGB(30, 30, 30),
+            Color3.fromRGB(120, 140, 125)
+        )
+
+        makeLabel("Jogadores: " .. #Players:GetPlayers(), Color3.fromRGB(45, 255, 110), 13)
+
+        scrollY = 0
+        clampScroll()
+    else
+        statusLabel.Text = result.message or "Key inválida"
+    end
+end
