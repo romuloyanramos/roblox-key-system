@@ -1,4 +1,4 @@
--- BOBLOX | v1.2 (Parte 1/3)
+-- BOBLOX | v1.3 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -22,15 +22,20 @@ local speedEnabled    = false
 local jumpEnabled     = false
 local noclipEnabled   = false
 local aimbotEnabled   = false
+local flyEnabled      = false
 
 local espObjects      = {}
 local espLines        = {}
 local espLineConn     = nil
 local noclipConn      = nil
 local aimbotConn      = nil
+local flyConn         = nil
+local flyBV           = nil
+local flyBG           = nil
 local originalCollides = {}
 
 local savedCFrame     = nil
+local FLY_SPEED       = 55
 
 local gui, orb, win
 
@@ -151,7 +156,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.2"
+    title.Text = "BOBLOX | v1.3"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -204,7 +209,7 @@ local function buildGUI()
         end
     end)
 
-    -- RODAPÉ FIXO "Desenvolvedor Tom"
+    -- RODAPÉ
     local footer = Instance.new("TextLabel")
     footer.Name = "Footer"
     footer.Size = UDim2.new(1, 0, 0, 20)
@@ -217,7 +222,7 @@ local function buildGUI()
     footer.ZIndex = 42
     footer.Parent = win
 
-    -- ÁREA DE CONTEÚDO
+    -- CONTEÚDO
     local viewport = Instance.new("Frame")
     viewport.Name = "Viewport"
     viewport.Size = UDim2.new(1, -20, 1, -72)
@@ -344,7 +349,7 @@ local function buildGUI()
         local c = Player.Character
         return c and c:FindFirstChildOfClass("Humanoid")
     end
--- ESP (Highlight)
+-- ESP
 local function removeESP(player)
     if espObjects[player] then
         espObjects[player]:Destroy()
@@ -390,7 +395,7 @@ local function toggleESP()
     end
 end
 
--- ESP LINHA (Drawing API, independente do ESP normal)
+-- ESP LINHA
 local function clearEspLines()
     for _, line in pairs(espLines) do
         pcall(function() line:Remove() end)
@@ -436,7 +441,6 @@ local function renderEspLines()
         end
     end
 
-    -- Remove linhas de jogadores que sumiram
     for p, line in pairs(espLines) do
         if not usedPlayers[p] then
             pcall(function() line:Remove() end)
@@ -467,7 +471,166 @@ local function toggleEspLine()
     end
 end
 
--- AIMBOT
+-- NOCLIP
+local function enableNoclip()
+    if noclipConn then return end
+    noclipConn = RunService.Heartbeat:Connect(function()
+        local c = Player.Character
+        if not c then return end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                part.CanCollide = false
+            end
+        end
+    end)
+end
+
+local function disableNoclip()
+    if noclipConn then
+        noclipConn:Disconnect()
+        noclipConn = nil
+    end
+    for part, val in pairs(originalCollides) do
+        if part and part.Parent then
+            pcall(function() part.CanCollide = val end)
+        end
+    end
+    originalCollides = {}
+end
+
+-- ========================================================
+-- FLY (voar)
+-- ========================================================
+local function stopFly()
+    if flyConn then
+        flyConn:Disconnect()
+        flyConn = nil
+    end
+    if flyBV then
+        pcall(function() flyBV:Destroy() end)
+        flyBV = nil
+    end
+    if flyBG then
+        pcall(function() flyBG:Destroy() end)
+        flyBG = nil
+    end
+    local h = getHumanoid()
+    if h then
+        pcall(function()
+            h.PlatformStand = false
+            if h.Parent then
+                local root = h.Parent:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local old = root:FindFirstChild("BOBLOX_FLY")
+                    if old then old:Destroy() end
+                end
+            end
+        end)
+    end
+end
+
+local function startFly()
+    local char = Player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+
+    stopFly()
+
+    -- Impede gravidade
+    local oldBV = root:FindFirstChild("BOBLOX_FLY")
+    if oldBV then oldBV:Destroy() end
+
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.Name = "BOBLOX_FLY"
+    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    flyBV.Velocity = Vector3.zero
+    flyBV.Parent = root
+
+    flyBG = Instance.new("BodyGyro")
+    flyBG.Name = "BOBLOX_FLY_GYRO"
+    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    flyBG.P = 1e4
+    flyBG.D = 100
+    flyBG.CFrame = root.CFrame
+    flyBG.Parent = root
+
+    flyConn = RunService.RenderStepped:Connect(function()
+        if not flyEnabled then return end
+        local c = Player.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if not r or not h then return end
+        if not flyBV or not flyBV.Parent then
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.Name = "BOBLOX_FLY"
+            flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            flyBV.Velocity = Vector3.zero
+            flyBV.Parent = r
+        end
+        if not flyBG or not flyBG.Parent then
+            flyBG = Instance.new("BodyGyro")
+            flyBG.Name = "BOBLOX_FLY_GYRO"
+            flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+            flyBG.P = 1e4
+            flyBG.D = 100
+            flyBG.CFrame = r.CFrame
+            flyBG.Parent = r
+        end
+
+        -- Direção baseada na câmera
+        local cam = workspace.CurrentCamera
+        local look = cam.CFrame.LookVector
+        local right = cam.CFrame.RightVector
+        local up = Vector3.new(0, 1, 0)
+
+        local moveDir = Vector3.zero
+
+        -- Teclado (PC)
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+            or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
+
+        -- Mobile: joystick virtual (movimento do polegar na tela)
+        local thumbs = UserInputService.TouchEnabled and UserInputService:GetKeysPressed() or nil
+        for _, input in ipairs(UserInputService:GetKeysPressed()) do
+            if input.UserInputType == Enum.UserInputType.Touch then
+                -- Detecta arraste vertical/horizontal aproximado
+                local delta = input.Delta
+                if delta.Y < -0.5 then moveDir += look end
+                if delta.Y > 0.5 then moveDir -= look end
+                if delta.X > 0.5 then moveDir += right end
+                if delta.X < -0.5 then moveDir -= right end
+            end
+        end
+
+        if moveDir.Magnitude > 0 then
+            moveDir = moveDir.Unit * FLY_SPEED
+        end
+
+        flyBV.Velocity = moveDir
+        flyBG.CFrame = CFrame.new(r.Position, r.Position + look)
+    end)
+end
+
+local flyBtn
+local function toggleFly()
+    flyEnabled = not flyEnabled
+    if flyEnabled then
+        startFly()
+    else
+        stopFly()
+    end
+    if flyBtn then
+        flyBtn.Text = "VOAR: " .. (flyEnabled and "ON" or "OFF")
+    end
+end
+
+-- AIMBOT (mantido em desenvolvimento)
 local AIM_FOV = 150
 local AIM_SMOOTH = 0.15
 
@@ -515,34 +678,7 @@ local function stopAimbot()
     end
 end
 
--- NOCLIP
-local function enableNoclip()
-    if noclipConn then return end
-    noclipConn = RunService.Heartbeat:Connect(function()
-        local c = Player.Character
-        if not c then return end
-        for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                part.CanCollide = false
-            end
-        end
-    end)
-end
-
-local function disableNoclip()
-    if noclipConn then
-        noclipConn:Disconnect()
-        noclipConn = nil
-    end
-    for part, val in pairs(originalCollides) do
-        if part and part.Parent then
-            pcall(function() part.CanCollide = val end)
-        end
-    end
-    originalCollides = {}
-end
-
--- TELA DE AUTENTICAÇÃO
+-- AUTENTICAÇÃO
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 local keyBox      = makeTextBox("Digite sua Key")
 local verifyBtn
@@ -635,6 +771,8 @@ local function verifyKey()
             noclipBtn.Text = "NOCLIP: " .. (noclipEnabled and "ON" or "OFF")
         end)
 
+        flyBtn = makeButton("VOAR: OFF", toggleFly)
+
         local aimBtn
         aimBtn = makeButton("AIMBOT: EM DESENVOLVIMENTO", nil,
             Color3.fromRGB(30, 30, 30),
@@ -642,7 +780,7 @@ local function verifyKey()
         )
         aimBtn.AutoButtonColor = false
 
-        -- TELEPORT: salvar e voltar
+        -- Teleport
         local tpStatus = makeLabel("Local: não salvo", Color3.fromRGB(200, 200, 120), 12)
 
         makeButton("SALVAR LOCAL", function()
@@ -695,7 +833,6 @@ end
         statusLabel.Text = "Link da Key copiado"
     end)
 
-    -- EVENTOS DE JOGADORES
     Players.PlayerAdded:Connect(function(p)
         if p == Player then return end
         p.CharacterAdded:Connect(function()
@@ -729,6 +866,10 @@ end
             disableNoclip()
             enableNoclip()
         end
+        if flyEnabled then
+            stopFly()
+            startFly()
+        end
         if espEnabled and authenticated then refreshESP() end
     end)
 end
@@ -744,4 +885,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.2 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v1.3 carregado | Desenvolvedor Tom")
