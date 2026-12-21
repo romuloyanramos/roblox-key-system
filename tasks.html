@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BOBLOX - Get Key</title>
+<title>ROBLOX - Get Key</title>
 
 <style>
 * {
@@ -144,7 +144,7 @@ button:disabled {
 
   <div class="logo">🔑</div>
 
-  <h1>BOBLOX KEY SYSTEM</h1>
+  <h1>ROBLOX KEY SYSTEM</h1>
 
   <p class="subtitle">COMPLETE THE TASKS TO GET YOUR KEY</p>
 
@@ -226,7 +226,7 @@ function startAd() {
     return;
   }
 
-  blank.document.title = "BOBLOX";
+  blank.document.title = "ROBLOX";
   blank.document.body.style.background = "#080c09";
 
   countdown(10, document.getElementById("adTimer"), () => {
@@ -238,7 +238,7 @@ function startAd() {
 
     document.getElementById("adButton").disabled = true;
 
-    countdown(60, document.getElementById("waitTimer"), () => {
+    countdown(30, document.getElementById("waitTimer"), () => {
       document.getElementById("discordButton").disabled = false;
 
       document.getElementById("waitTimer").textContent =
