@@ -1,10 +1,8 @@
 
--- BOBLOX | TEST v0.1
--- Roblox / Delta
+-- BOBLOX | TEST v0.2
 -- Painel de diagnóstico para FPS UM TOQUE
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 
@@ -19,6 +17,17 @@ local DARK = Color3.fromRGB(10,13,11)
 
 local requestFunction = request or http_request
 
+-- DECLARAÇÕES ANTECIPADAS
+local featureButtons = {}
+local verifyButton
+local getButton
+local espButton
+local speedButton
+local jumpButton
+local playerCount
+
+local authenticated = false
+
 -- GUI
 local parent = CoreGui
 
@@ -29,7 +38,9 @@ pcall(function()
 end)
 
 local old = parent:FindFirstChild("BOBLOX")
-if old then old:Destroy() end
+if old then
+    old:Destroy()
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BOBLOX"
@@ -75,7 +86,7 @@ stroke.Parent = window
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1,-45,0,42)
 title.BackgroundTransparency = 1
-title.Text = "BOBLOX | TEST v0.1"
+title.Text = "BOBLOX | TEST v0.2"
 title.TextColor3 = GREEN
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -147,11 +158,19 @@ keyBox.ClearTextOnFocus = false
 keyBox.Parent = content
 corner(keyBox)
 
-local authenticated = false
-
+-- VERIFICAÇÃO DA KEY
 local function verifyKey()
+    if authenticated then
+        return
+    end
+
     if not requestFunction then
         status.Text = "HTTP indisponível"
+        return
+    end
+
+    if keyBox.Text == "" then
+        status.Text = "Digite sua Key primeiro"
         return
     end
 
@@ -174,19 +193,25 @@ local function verifyKey()
         })
     end)
 
-    if not success then
+    if not success or not response or not response.Body then
         status.Text = "Erro de conexão"
         return
     end
 
-    local result
-    local decoded = pcall(function()
-        result = HttpService:JSONDecode(response.Body)
+    local decoded, result = pcall(function()
+        return HttpService:JSONDecode(response.Body)
     end)
 
-    if decoded and result and result.valid then
+    if not decoded or type(result) ~= "table" then
+        status.Text = "Resposta inválida da API"
+        return
+    end
+
+    if result.valid == true then
         authenticated = true
-        status.Text = "Acesso autorizado!"
+
+        status.Text = "ACESSO AUTORIZADO!"
+
         keyBox.Visible = false
         verifyButton.Visible = false
         getButton.Visible = false
@@ -194,16 +219,16 @@ local function verifyKey()
         for _,button in ipairs(featureButtons) do
             button.Visible = true
         end
+
+        title.Text = "BOBLOX | PAINEL"
     else
-        status.Text = "Key inválida ou expirada"
+        status.Text = result.message or "Key inválida ou expirada"
     end
 end
 
-local featureButtons = {}
+verifyButton = makeButton("VERIFICAR KEY", verifyKey)
 
-local verifyButton = makeButton("VERIFICAR KEY", verifyKey)
-
-local getButton = makeButton("GET KEY", function()
+getButton = makeButton("GET KEY", function()
     pcall(function()
         if setclipboard then
             setclipboard(SITE_URL)
@@ -231,7 +256,9 @@ local function removeESP(player)
 end
 
 local function createESP(player)
-    if player == Player or not espEnabled then return end
+    if player == Player or not espEnabled or not authenticated then
+        return
+    end
 
     local character = player.Character
     if not character then return end
@@ -300,7 +327,7 @@ local function toggleESP()
     espButton.Text = "ESP: " .. (espEnabled and "ON" or "OFF")
 end
 
-local espButton = makeButton("ESP: OFF", toggleESP)
+espButton = makeButton("ESP: OFF", toggleESP)
 table.insert(featureButtons, espButton)
 
 Players.PlayerAdded:Connect(function(player)
@@ -321,7 +348,7 @@ local function getHumanoid()
     return character and character:FindFirstChildOfClass("Humanoid")
 end
 
-local speedButton = makeButton("VELOCIDADE: OFF", function()
+speedButton = makeButton("VELOCIDADE: OFF", function()
     speedEnabled = not speedEnabled
 
     local humanoid = getHumanoid()
@@ -333,7 +360,7 @@ local speedButton = makeButton("VELOCIDADE: OFF", function()
 end)
 table.insert(featureButtons, speedButton)
 
-local jumpButton = makeButton("PULO: OFF", function()
+jumpButton = makeButton("PULO: OFF", function()
     jumpEnabled = not jumpEnabled
 
     local humanoid = getHumanoid()
@@ -346,7 +373,7 @@ local jumpButton = makeButton("PULO: OFF", function()
 end)
 table.insert(featureButtons, jumpButton)
 
-local playerCount = makeLabel("Jogadores: " .. #Players:GetPlayers())
+playerCount = makeLabel("Jogadores: " .. #Players:GetPlayers())
 table.insert(featureButtons, playerCount)
 
 local function updateCount()
@@ -363,9 +390,4 @@ for _,button in ipairs(featureButtons) do
     button.Visible = false
 end
 
-espButton.Visible = false
-speedButton.Visible = false
-jumpButton.Visible = false
-playerCount.Visible = false
-
-print("[BOBLOX] Test v0.1 carregada")
+print("[BOBLOX] Test v0.2 carregada")
