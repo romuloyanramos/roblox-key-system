@@ -1,4 +1,4 @@
--- BOBLOX | v1.4 (Parte 1/3)
+-- BOBLOX | v1.5 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -145,7 +145,6 @@ local function buildGUI()
     stroke.Thickness = 2
     stroke.Parent = win
 
-    -- BARRA DE TÍTULO (única área de arrasto)
     local titleBar = Instance.new("Frame")
     titleBar.Name = "TitleBar"
     titleBar.Size = UDim2.new(1, 0, 0, 42)
@@ -159,7 +158,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.4"
+    title.Text = "BOBLOX | v1.5"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -183,7 +182,6 @@ local function buildGUI()
     closeBtn.MouseButton1Click:Connect(function() win.Visible = false end)
     orb.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
 
-    -- Arrasto da janela (SOMENTE pelo titleBar)
     local draggingWindow = false
     local dragStart, startPos
 
@@ -214,7 +212,6 @@ local function buildGUI()
         end
     end)
 
-    -- RODAPÉ
     local footer = Instance.new("TextLabel")
     footer.Name = "Footer"
     footer.Size = UDim2.new(1, 0, 0, 20)
@@ -227,10 +224,10 @@ local function buildGUI()
     footer.ZIndex = 42
     footer.Parent = win
 
-    -- ÁREA DE CONTEÚDO (role aqui, NÃO no título)
+    -- ÁREA DE CONTEÚDO
     local viewport = Instance.new("Frame")
     viewport.Name = "Viewport"
-    viewport.Size = UDim2.new(1, -20, 1, -72)
+    viewport.Size = UDim2.new(1, -26, 1, -72)
     viewport.Position = UDim2.fromOffset(10, 46)
     viewport.BackgroundTransparency = 1
     viewport.ClipsDescendants = true
@@ -246,16 +243,30 @@ local function buildGUI()
     content.ZIndex = 41
     content.Parent = viewport
 
-    -- Barra de rolagem visual (opcional, mas ajuda muito no mobile)
-    local scrollBar = Instance.new("Frame")
-    scrollBar.Name = "ScrollBar"
-    scrollBar.Size = UDim2.new(0, 4, 0, 40)
-    scrollBar.Position = UDim2.new(1, -6, 0, 0)
-    scrollBar.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
-    scrollBar.BorderSizePixel = 0
-    scrollBar.ZIndex = 45
-    scrollBar.Parent = viewport
-    corner(scrollBar, 2)
+    -- TRILHO DA BARRA DE ROLAGEM
+    local scrollTrack = Instance.new("Frame")
+    scrollTrack.Name = "ScrollTrack"
+    scrollTrack.Size = UDim2.new(0, 10, 1, 0)
+    scrollTrack.Position = UDim2.new(1, -12, 0, 0)
+    scrollTrack.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
+    scrollTrack.BorderSizePixel = 0
+    scrollTrack.Active = true
+    scrollTrack.ZIndex = 44
+    scrollTrack.Parent = win
+    corner(scrollTrack, 5)
+
+    -- BOTÃO DA BARRA (arrastável)
+    local scrollThumb = Instance.new("TextButton")
+    scrollThumb.Name = "ScrollThumb"
+    scrollThumb.Size = UDim2.new(1, 0, 0, 40)
+    scrollThumb.Position = UDim2.new(0, 0, 0, 0)
+    scrollThumb.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
+    scrollThumb.Text = ""
+    scrollThumb.AutoButtonColor = false
+    scrollThumb.Active = true
+    scrollThumb.ZIndex = 45
+    scrollThumb.Parent = scrollTrack
+    corner(scrollThumb, 5)
 
     local currentY = 0
     local rowGap = 8
@@ -325,7 +336,7 @@ local function buildGUI()
         return t
     end
 
-    -- ROLAGEM (dentro do viewport, ignorando titleBar)
+    -- ROLAGEM
     local scrollY = 0
     local scrollingTouch = false
     local scrollStartY, scrollStartOffset
@@ -337,30 +348,22 @@ local function buildGUI()
         scrollY = math.clamp(scrollY, minY, 0)
         content.Position = UDim2.new(0, 0, 0, scrollY)
 
-        -- Atualiza barra visual
-        local barH = math.clamp(viewH * (viewH / math.max(contentH, 1)), 20, viewH)
+        local barH = math.clamp(viewH * (viewH / math.max(contentH, 1)), 24, viewH)
         local barY = 0
         if minY < 0 then
             local ratio = scrollY / minY
             barY = (viewH - barH) * ratio
         end
-        scrollBar.Size = UDim2.new(0, 4, 0, barH)
-        scrollBar.Position = UDim2.new(1, -6, 0, barY)
+        scrollThumb.Size = UDim2.new(1, 0, 0, barH)
+        scrollThumb.Position = UDim2.new(0, 0, 0, barY)
     end
 
-    -- Só captura rolagem quando o toque começa DENTRO do viewport
     viewport.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch
             or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            -- Garante que o toque não veio do titleBar
-            local mouseY = input.Position.Y
-            local winTop = win.AbsolutePosition.Y
-            local titleBottom = winTop + 42
-            if mouseY > titleBottom then
-                scrollingTouch = true
-                scrollStartY = input.Position.Y
-                scrollStartOffset = scrollY
-            end
+            scrollingTouch = true
+            scrollStartY = input.Position.Y
+            scrollStartOffset = scrollY
         end
     end)
 
@@ -377,6 +380,42 @@ local function buildGUI()
         if input.UserInputType == Enum.UserInputType.Touch
             or input.UserInputType == Enum.UserInputType.MouseButton1 then
             scrollingTouch = false
+        end
+    end)
+
+    -- ARRASTO DA BARRA DE ROLAGEM (botão real)
+    local thumbDragging = false
+    local thumbStartY, thumbStartScroll
+
+    scrollThumb.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            thumbDragging = true
+            thumbStartY = input.Position.Y
+            thumbStartScroll = scrollY
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if not thumbDragging then return end
+        if input.UserInputType ~= Enum.UserInputType.Touch
+            and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+        local viewH = viewport.AbsoluteSize.Y
+        local contentH = content.AbsoluteSize.Y
+        local minY = math.min(0, viewH - contentH)
+        if minY >= 0 then return end
+        local totalTravel = viewH - scrollThumb.AbsoluteSize.Y
+        if totalTravel <= 0 then return end
+        local dy = input.Position.Y - thumbStartY
+        local ratio = dy / totalTravel
+        scrollY = thumbStartScroll + ratio * minY
+        clampScroll()
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            thumbDragging = false
         end
     end)
 
@@ -506,14 +545,35 @@ local function toggleEspLine()
     end
 end
 
--- NOCLIP
+-- ========================================================
+-- NOCLIP CORRIGIDO (PlatformStand + CanCollide em TUDO)
+-- ========================================================
 local function enableNoclip()
     if noclipConn then return end
+
+    local char = Player.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.PlatformStand = true
+        end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                originalCollides[part] = part.CanCollide
+                part.CanCollide = false
+            end
+        end
+    end
+
     noclipConn = RunService.Heartbeat:Connect(function()
         local c = Player.Character
         if not c then return end
+        local h = c:FindFirstChildOfClass("Humanoid")
+        if h and not h.PlatformStand then
+            h.PlatformStand = true
+        end
         for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            if part:IsA("BasePart") and part.CanCollide then
                 part.CanCollide = false
             end
         end
@@ -524,6 +584,13 @@ local function disableNoclip()
     if noclipConn then
         noclipConn:Disconnect()
         noclipConn = nil
+    end
+    local c = Player.Character
+    if c then
+        local h = c:FindFirstChildOfClass("Humanoid")
+        if h then
+            h.PlatformStand = false
+        end
     end
     for part, val in pairs(originalCollides) do
         if part and part.Parent then
@@ -913,4 +980,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.4 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v1.5 carregado | Desenvolvedor Tom")
