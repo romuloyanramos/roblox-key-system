@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOBLOX - Get Key</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#080c09;color:white;font-family:Arial,sans-serif;
+ min-height:100vh;display:flex;align-items:center;
+ justify-content:center;padding:18px
+}
+.container{
+ width:100%;max-width:420px;background:#101812;
+ border:1px solid #245c32;border-radius:18px;
+ padding:25px;box-shadow:0 0 35px #00ff3620
+}
+.logo{text-align:center;font-size:42px;margin-bottom:10px}
+h1{text-align:center;color:#39ff70;font-size:24px}
+.subtitle{text-align:center;color:#91a596;font-size:11px;margin-top:7px}
+.line{height:1px;background:#24452c;margin:22px 0}
+.task{
+ background:#0b120d;border:1px solid #24452c;
+ border-radius:12px;padding:16px;margin-bottom:14px
+}
+.task h2{font-size:15px;color:#39ff70;margin-bottom:8px}
+.task p{font-size:12px;color:#9aa99d;line-height:1.5;margin-bottom:12px}
+button{
+ width:100%;padding:14px;border:0;border-radius:9px;
+ background:#25e65a;color:#061109;font-weight:bold;
+ cursor:pointer;font-size:13px
+}
+button:disabled{opacity:.35;cursor:not-allowed}
+.secondary{background:#19251c;color:#39ff70;border:1px solid #285c32}
+.timer{color:#39ff70;font-size:13px;text-align:center;margin-top:12px}
+#status{text-align:center;color:#9aa99d;font-size:12px;margin-top:15px}
+.footer{text-align:center;color:#39ff70;font-size:12px;margin-top:22px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="logo">🔑</div>
+<h1>ROBLOX KEY SYSTEM</h1>
+<p class="subtitle">COMPLETE THE TASKS TO GET YOUR KEY</p>
+
+<div class="line"></div>
+
+<div class="task">
+<h2>01 — ADVERTISEMENT</h2>
+<p>Abra a página demonstrativa e aguarde 10 segundos.</p>
+<button id="adButton" onclick="startAd()">ABRIR ANÚNCIO</button>
+<div class="timer" id="adTimer"></div>
+</div>
+
+<div class="task">
+<h2>02 — WAITING TIME</h2>
+<p>Aguarde o tempo necessário para liberar a próxima etapa.</p>
+<div class="timer" id="waitTimer">Aguardando etapa anterior...</div>
+</div>
+
+<div class="task">
+<h2>03 — JOIN DISCORD</h2>
+<p>Visite nosso servidor da comunidade.</p>
+<button id="discordButton" class="secondary" onclick="startDiscord()" disabled>
+ENTRAR NO DISCORD
+</button>
+<div class="timer" id="discordTimer"></div>
+</div>
+
+<div class="task">
+<h2>04 — GET YOUR KEY</h2>
+<p>Conclua as etapas para liberar a demonstração da Key.</p>
+<button id="continueButton" onclick="finish()" disabled>
+PROSSEGUIR
+</button>
+<div class="timer" id="keyResult"></div>
+</div>
+
+<p id="status">Sistema aguardando...</p>
+<div class="footer">DEVELOPED BY TOM</div>
+
+</div>
+
+<script>
+let adDone=false;
+let discordDone=false;
+let adRunning=false;
+let discordRunning=false;
+
+function countdown(seconds, display, callback){
+ let remaining=seconds;
+ display.textContent="Aguarde "+remaining+" segundos...";
+
+ const timer=setInterval(()=>{
+   remaining--;
+   display.textContent="Aguarde "+remaining+" segundos...";
+
+   if(remaining<=0){
+     clearInterval(timer);
+     callback();
+   }
+ },1000);
+}
+
+function startAd(){
+ if(adRunning || adDone)return;
+
+ adRunning=true;
+ const blank=window.open("about:blank","_blank");
+
+ if(!blank){
+   document.getElementById("status").textContent=
+   "Permita a abertura de novas abas no navegador.";
+   adRunning=false;
+   return;
+ }
+
+ blank.document.title="BOBLOX";
+ blank.document.body.style.background="#080c09";
+
+ countdown(10,document.getElementById("adTimer"),()=>{
+   adDone=true;
+   adRunning=false;
+   document.getElementById("adButton").textContent="ANÚNCIO CONCLUÍDO";
+   document.getElementById("adButton").disabled=true;
+
+   countdown(60,document.getElementById("waitTimer"),()=>{
+     document.getElementById("discordButton").disabled=false;
+     document.getElementById("waitTimer").textContent="Etapa liberada!";
+     document.getElementById("status").textContent="Primeira etapa concluída!";
+   });
+ });
+}
+
+function startDiscord(){
+ if(!adDone || discordRunning || discordDone)return;
+
+ discordRunning=true;
+ window.open("https://discord.gg/Ft6dz22s9e","_blank");
+
+ countdown(20,document.getElementById("discordTimer"),()=>{
+   discordDone=true;
+   discordRunning=false;
+   document.getElementById("discordButton").textContent="DISCORD CONCLUÍDO";
+   document.getElementById("discordButton").disabled=true;
+   document.getElementById("continueButton").disabled=false;
+   document.getElementById("discordTimer").textContent="Etapa concluída!";
+   document.getElementById("status").textContent="Todas as etapas concluídas!";
+ });
+}
+
+function finish(){
+ if(!adDone || !discordDone)return;
+
+ const chars="abcdefghijklmnopqrstuvwxyz0123456789";
+ let key="FREEKEY_";
+
+ for(let i=0;i<32;i++){
+   key+=chars[Math.floor(Math.random()*chars.length)];
+ }
+
+ document.getElementById("keyResult").textContent=key;
+ document.getElementById("status").textContent="Key demonstrativa gerada!";
+ document.getElementById("continueButton").textContent="KEY GERADA";
+ document.getElementById("continueButton").disabled=true;
+}
+</script>
+</body>
+</html>
