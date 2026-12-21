@@ -1,222 +1,156 @@
 
---========================================
--- BOBLOX - DELTA UI / KEY SYSTEM
---========================================
+-- BOBLOX | TEST BUILD
+-- Delta / Roblox
+-- Versao de testes autorizados
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 
 local Player = Players.LocalPlayer
 
+-- API SUPABASE
 local API_URL = "https://zisdhomfkajbxaapkhkq.supabase.co/functions/v1/roblox-api"
 local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOnug_Cs4dAmhk"
 local SITE_URL = "https://romuloyanramos.github.io/roblox-key-system/"
 
-local GREEN = Color3.fromRGB(45, 255, 110)
-local DARK = Color3.fromRGB(10, 13, 11)
+local GREEN = Color3.fromRGB(45,255,110)
+local DARK = Color3.fromRGB(10,13,11)
 
 local requestFunction = request or http_request
 
--- Interface
-local gui = Instance.new("ScreenGui")
-gui.Name = "BOBLOX"
-gui.ResetOnSpawn = false
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for k,v in pairs(props) do
+        obj[k] = v
+    end
+    obj.Parent = parent
+    return obj
+end
 
-local parent = CoreGui
+local guiParent = CoreGui
 pcall(function()
     if gethui then
-        parent = gethui()
+        guiParent = gethui()
     end
 end)
 
-gui.Parent = parent
+local old = guiParent:FindFirstChild("BOBLOX")
+if old then old:Destroy() end
 
-local function make(class, props, target)
-    local object = Instance.new(class)
+local gui = create("ScreenGui", {
+    Name = "BOBLOX",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+}, guiParent)
 
-    for k, v in pairs(props) do
-        object[k] = v
-    end
-
-    object.Parent = target
-    return object
-end
-
-local function round(object)
-    make("UICorner", {
-        CornerRadius = UDim.new(0, 10)
-    }, object)
-end
-
-local function outline(object)
-    make("UIStroke", {
-        Color = GREEN,
-        Thickness = 1.5
-    }, object)
-end
-
--- Bolinha
-local orb = make("TextButton", {
-    Size = UDim2.fromOffset(60, 60),
-    Position = UDim2.new(1, -75, 0.45, 0),
+local orb = create("TextButton", {
+    Size = UDim2.fromOffset(58,58),
+    Position = UDim2.new(0,25,0.4,0),
     BackgroundColor3 = DARK,
     Text = "B",
     TextColor3 = GREEN,
-    TextSize = 30,
-    Font = Enum.Font.GothamBlack,
+    TextSize = 28,
+    Font = Enum.Font.GothamBold,
+    Active = true,
     Draggable = true
 }, gui)
 
-round(orb)
-outline(orb)
+create("UICorner", {CornerRadius = UDim.new(1,0)}, orb)
+create("UIStroke", {Color = GREEN, Thickness = 2}, orb)
 
--- Janela
-local window = make("Frame", {
-    Size = UDim2.fromOffset(310, 260),
-    Position = UDim2.new(0.5, -155, 0.5, -130),
+local window = create("Frame", {
+    Size = UDim2.fromOffset(320,350),
+    Position = UDim2.new(0.5,-160,0.5,-175),
     BackgroundColor3 = DARK,
-    Visible = false
+    Visible = true
 }, gui)
 
-round(window)
-outline(window)
+create("UICorner", {CornerRadius = UDim.new(0,12)}, window)
+create("UIStroke", {Color = GREEN, Thickness = 1.5}, window)
 
-make("TextLabel", {
-    Size = UDim2.new(1, -50, 0, 45),
-    Position = UDim2.fromOffset(15, 5),
+local title = create("TextLabel", {
+    Size = UDim2.new(1,-45,0,42),
     BackgroundTransparency = 1,
-    Text = "BOBLOX",
+    Text = "BOBLOX | TEST",
     TextColor3 = GREEN,
-    TextSize = 23,
-    Font = Enum.Font.GothamBlack,
-    TextXAlignment = Enum.TextXAlignment.Left
+    TextSize = 20,
+    Font = Enum.Font.GothamBold
 }, window)
 
-local close = make("TextButton", {
-    Size = UDim2.fromOffset(35, 35),
-    Position = UDim2.new(1, -42, 0, 8),
-    BackgroundColor3 = Color3.fromRGB(55, 25, 25),
+local close = create("TextButton", {
+    Size = UDim2.fromOffset(35,35),
+    Position = UDim2.new(1,-38,0,3),
+    BackgroundTransparency = 1,
     Text = "X",
-    TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 15
+    TextColor3 = GREEN,
+    TextSize = 18
 }, window)
 
-round(close)
+close.MouseButton1Click:Connect(function()
+    window.Visible = false
+end)
 
-local content = make("Frame", {
-    Size = UDim2.new(1, -24, 1, -60),
-    Position = UDim2.fromOffset(12, 52),
+orb.MouseButton1Click:Connect(function()
+    window.Visible = not window.Visible
+end)
+
+local content = create("Frame", {
+    Size = UDim2.new(1,-20,1,-55),
+    Position = UDim2.fromOffset(10,48),
     BackgroundTransparency = 1
 }, window)
 
--- Status
-local status = make("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 35),
-    Position = UDim2.fromOffset(0, 0),
-    BackgroundTransparency = 1,
-    Text = "BOBLOX KEY SYSTEM",
-    TextColor3 = GREEN,
-    TextSize = 13,
-    Font = Enum.Font.GothamBold
-}, content)
+local function label(text, y)
+    return create("TextLabel", {
+        Size = UDim2.new(1,0,0,27),
+        Position = UDim2.fromOffset(0,y),
+        BackgroundTransparency = 1,
+        Text = text,
+        TextColor3 = GREEN,
+        TextSize = 13,
+        Font = Enum.Font.Gotham
+    }, content)
+end
 
--- Campo Key
-local keyBox = make("TextBox", {
-    Size = UDim2.new(1, 0, 0, 42),
-    Position = UDim2.fromOffset(0, 42),
-    BackgroundColor3 = Color3.fromRGB(25, 32, 27),
+local function button(text, y, callback)
+    local b = create("TextButton", {
+        Size = UDim2.new(1,0,0,34),
+        Position = UDim2.fromOffset(0,y),
+        BackgroundColor3 = Color3.fromRGB(20,35,25),
+        Text = text,
+        TextColor3 = GREEN,
+        TextSize = 13,
+        Font = Enum.Font.GothamBold
+    }, content)
+
+    create("UICorner", {CornerRadius = UDim.new(0,7)}, b)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+local status = label("Status: aguardando Key", 0)
+
+local keyBox = create("TextBox", {
+    Size = UDim2.new(1,0,0,35),
+    Position = UDim2.fromOffset(0,35),
+    BackgroundColor3 = Color3.fromRGB(25,30,27),
+    PlaceholderText = "Digite sua Key",
     Text = "",
-    PlaceholderText = "Cole sua Key...",
-    TextColor3 = Color3.new(1, 1, 1),
-    PlaceholderColor3 = Color3.fromRGB(150, 150, 150),
+    TextColor3 = Color3.new(1,1,1),
+    PlaceholderColor3 = Color3.fromRGB(140,140,140),
     TextSize = 13,
     ClearTextOnFocus = false
 }, content)
 
-round(keyBox)
+create("UICorner", {CornerRadius = UDim.new(0,7)}, keyBox)
 
--- GET KEY
-local getKey = make("TextButton", {
-    Size = UDim2.new(1, 0, 0, 38),
-    Position = UDim2.fromOffset(0, 95),
-    BackgroundColor3 = Color3.fromRGB(20, 70, 38),
-    Text = "GET KEY",
-    TextColor3 = GREEN,
-    TextSize = 14,
-    Font = Enum.Font.GothamBold
-}, content)
+local authenticated = false
 
-round(getKey)
-
--- Verificar
-local verify = make("TextButton", {
-    Size = UDim2.new(1, 0, 0, 38),
-    Position = UDim2.fromOffset(0, 143),
-    BackgroundColor3 = GREEN,
-    Text = "VERIFICAR KEY",
-    TextColor3 = DARK,
-    TextSize = 14,
-    Font = Enum.Font.GothamBold
-}, content)
-
-round(verify)
-
--- Painel visual
-local panel = make("Frame", {
-    Size = UDim2.new(1, 0, 1, 0),
-    BackgroundTransparency = 1,
-    Visible = false
-}, content)
-
-make("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 35),
-    BackgroundTransparency = 1,
-    Text = "ACESSO AUTORIZADO",
-    TextColor3 = GREEN,
-    TextSize = 16,
-    Font = Enum.Font.GothamBold
-}, panel)
-
-make("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 30),
-    Position = UDim2.fromOffset(0, 35),
-    BackgroundTransparency = 1,
-    Text = "Jogador: " .. Player.Name,
-    TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 12
-}, panel)
-
-local settings = {
-    "Configuração A",
-    "Configuração B",
-    "Configuração C"
-}
-
-for i, name in ipairs(settings) do
-    local button = make("TextButton", {
-        Size = UDim2.new(1, 0, 0, 35),
-        Position = UDim2.fromOffset(0, 72 + (i - 1) * 40),
-        BackgroundColor3 = Color3.fromRGB(25, 40, 29),
-        Text = name .. " [OFF]",
-        TextColor3 = GREEN,
-        TextSize = 12
-    }, panel)
-
-    round(button)
-
-    local active = false
-
-    button.MouseButton1Click:Connect(function()
-        active = not active
-        button.Text = name .. (active and " [ON]" or " [OFF]")
-    end)
-end
-
--- API
-local function validate(key)
+local function apiRequest(data)
     if not requestFunction then
-        return false, "HTTP indisponível."
+        return false, "Executor sem suporte HTTP"
     end
 
     local success, response = pcall(function()
@@ -228,93 +162,217 @@ local function validate(key)
                 ["apikey"] = PUBLIC_KEY,
                 ["Authorization"] = "Bearer " .. PUBLIC_KEY
             },
-            Body = HttpService:JSONEncode({
-                action = "verify",
-                player_id = Player.Name,
-                key = key
-            })
+            Body = HttpService:JSONEncode(data)
         })
     end)
 
-    if not success or not response then
-        return false, "Falha na conexão."
+    if not success then
+        return false, tostring(response)
     end
 
-    if response.StatusCode ~= 200 then
-        return false, "Erro HTTP: " .. tostring(response.StatusCode)
-    end
-
-    local decodedSuccess, data = pcall(function()
-        return HttpService:JSONDecode(response.Body)
+    local decoded
+    local ok = pcall(function()
+        decoded = HttpService:JSONDecode(response.Body)
     end)
 
-    if not decodedSuccess or type(data) ~= "table" then
-        return false, "Resposta inválida."
+    if not ok then
+        return false, "Resposta invalida da API"
     end
 
-    if data.ok and data.valid then
-        return true, "Key válida!"
-    end
-
-    return false, "Key inválida ou expirada."
+    return true, decoded
 end
 
--- Abrir site
-getKey.MouseButton1Click:Connect(function()
-    local success = pcall(function()
-        if type(setclipboard) == "function" then
+local panelButtons = {}
+
+local function verifyKey()
+    status.Text = "Status: verificando..."
+
+    local ok, result = apiRequest({
+        action = "verify",
+        player_id = Player.Name,
+        key = keyBox.Text
+    })
+
+    if not ok then
+        status.Text = "Erro: " .. tostring(result)
+        return
+    end
+
+    if result and result.valid then
+        authenticated = true
+        status.Text = "Acesso autorizado!"
+        keyBox.Visible = false
+
+        for _,v in ipairs(panelButtons) do
+            v.Visible = true
+        end
+    else
+        status.Text = "Key invalida ou expirada"
+    end
+end
+
+button("VERIFICAR KEY", 80, verifyKey)
+
+button("GET KEY", 120, function()
+    pcall(function()
+        if setclipboard then
             setclipboard(SITE_URL)
         end
+    end)
 
-        if type(openbrowser) == "function" then
+    pcall(function()
+        if openbrowser then
             openbrowser(SITE_URL)
         end
     end)
 
-    if not success then
-        status.Text = "Link: copie no navegador."
-    else
-        status.Text = "Link GET KEY preparado."
-    end
+    status.Text = "Link copiado, obtenha sua Key"
 end)
 
--- Validar Key
-local authenticated = false
+local function makeESP()
+    local espObjects = {}
 
-verify.MouseButton1Click:Connect(function()
-    if keyBox.Text == "" then
-        status.Text = "Digite sua Key!"
-        return
-    end
-
-    verify.Text = "VERIFICANDO..."
-
-    task.spawn(function()
-        local valid, message = validate(keyBox.Text)
-
-        verify.Text = "VERIFICAR KEY"
-        status.Text = message
-
-        if valid then
-            authenticated = true
-
-            keyBox.Visible = false
-            getKey.Visible = false
-            verify.Visible = false
-            status.Visible = false
-
-            panel.Visible = true
+    local function removeESP(player)
+        if espObjects[player] then
+            espObjects[player]:Destroy()
+            espObjects[player] = nil
         end
+    end
+
+    local function addESP(player)
+        if player == Player then return end
+
+        local function characterAdded(character)
+            removeESP(player)
+
+            local head = character:WaitForChild("Head", 5)
+            if not head then return end
+
+            local billboard = create("BillboardGui", {
+                Name = "BOBLOX_ESP",
+                Size = UDim2.fromOffset(180,45),
+                StudsOffset = Vector3.new(0,2.5,0),
+                AlwaysOnTop = true,
+                Adornee = head
+            }, gui)
+
+            local txt = create("TextLabel", {
+                Size = UDim2.fromScale(1,1),
+                BackgroundTransparency = 1,
+                TextColor3 = GREEN,
+                TextStrokeTransparency = 0,
+                TextSize = 13,
+                Font = Enum.Font.GothamBold,
+                Text = player.Name
+            }, billboard)
+
+            espObjects[player] = billboard
+
+            local connection
+            connection = RunService.RenderStepped:Connect(function()
+                if not authenticated or not billboard.Parent then
+                    connection:Disconnect()
+                    return
+                end
+
+                local myChar = Player.Character
+                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local targetRoot = character:FindFirstChild("HumanoidRootPart")
+
+                if myRoot and targetRoot then
+                    local distance = (myRoot.Position-targetRoot.Position).Magnitude
+                    txt.Text = player.Name .. " | " .. math.floor(distance) .. "m"
+                end
+            end)
+        end
+
+        if player.Character then
+            task.spawn(characterAdded, player.Character)
+        end
+
+        player.CharacterAdded:Connect(characterAdded)
+    end
+
+    for _,p in ipairs(Players:GetPlayers()) do
+        addESP(p)
+    end
+
+    Players.PlayerAdded:Connect(addESP)
+    Players.PlayerRemoving:Connect(removeESP)
+end
+
+local espEnabled = false
+local speedEnabled = false
+local jumpEnabled = false
+local noclipEnabled = false
+
+local function makeToggle(name, y, callback)
+    local active = false
+
+    local b = button(name .. ": OFF", y, function()
+        active = not active
+        b.Text = name .. (active and ": ON" or ": OFF")
+        callback(active)
     end)
+
+    table.insert(panelButtons, b)
+    b.Visible = false
+end
+
+makeToggle("ESP", 165, function(value)
+    espEnabled = value
+    if value then
+        makeESP()
+    end
 end)
 
--- Abrir e fechar
-orb.MouseButton1Click:Connect(function()
-    window.Visible = not window.Visible
+makeToggle("Velocidade", 205, function(value)
+    speedEnabled = value
+    local char = Player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.WalkSpeed = value and 28 or 16
+    end
 end)
 
-close.MouseButton1Click:Connect(function()
-    window.Visible = false
+makeToggle("Pulo aumentado", 245, function(value)
+    jumpEnabled = value
+    local char = Player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.UseJumpPower = true
+        hum.JumpPower = value and 70 or 50
+    end
+end)
+
+makeToggle("Noclip", 285, function(value)
+    noclipEnabled = value
+end)
+
+RunService.Stepped:Connect(function()
+    if not authenticated or not noclipEnabled then return end
+
+    local char = Player.Character
+    if not char then return end
+
+    for _,part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = false
+        end
+    end
+end)
+
+Player.CharacterAdded:Connect(function(char)
+    task.wait(1)
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        if speedEnabled then hum.WalkSpeed = 28 end
+        if jumpEnabled then
+            hum.UseJumpPower = true
+            hum.JumpPower = 70
+        end
+    end
 end)
 
 print("[BOBLOX] Interface carregada.")
