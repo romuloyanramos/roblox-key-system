@@ -350,3 +350,292 @@ local function buildGUI()
         local c = Player.Character
         return c and c:FindFirstChildOfClass("Humanoid")
     end
+-- ESP
+local function removeESP(player)
+    if espObjects[player] then
+        espObjects[player]:Destroy()
+        espObjects[player] = nil
+    end
+end
+
+local function createESP(player)
+    if player == Player or not espEnabled or not authenticated then return end
+    local char = player.Character
+    if not char then return end
+    removeESP(player)
+
+    local hl = Instance.new("Highlight")
+    hl.Name = "BOBLOX_ESP"
+    hl.FillColor = Color3.fromRGB(45, 255, 110)
+    hl.FillTransparency = 0.6
+    hl.OutlineColor = Color3.fromRGB(45, 255, 110)
+    hl.OutlineTransparency = 0
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = char
+    hl.Parent = char
+
+    espObjects[player] = hl
+end
+
+local function refreshESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player then createESP(p) end
+    end
+end
+
+local espBtn
+local function toggleESP()
+    espEnabled = not espEnabled
+    if espEnabled then
+        refreshESP()
+    else
+        for p in pairs(espObjects) do removeESP(p) end
+    end
+    if espBtn then
+        espBtn.Text = "ESP: " .. (espEnabled and "ON" or "OFF")
+    end
+end
+
+-- AIMBOT
+local AIM_FOV = 150
+local AIM_SMOOTH = 0.15
+
+local function getClosestTarget()
+    local mousePos = UserInputService:GetMouseLocation()
+    local closest, minDist = nil, AIM_FOV
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum and hum.Health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    if dist < minDist then
+                        minDist = dist
+                        closest = head
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function startAimbot()
+    if aimbotConn then return end
+    aimbotConn = RunService.RenderStepped:Connect(function()
+        if not aimbotEnabled or not authenticated then return end
+        local target = getClosestTarget()
+        if target then
+            local camPos = Camera.CFrame.Position
+            Camera.CFrame = Camera.CFrame:Lerp(
+                CFrame.new(camPos, target.Position),
+                AIM_SMOOTH
+            )
+        end
+    end)
+end
+
+local function stopAimbot()
+    if aimbotConn then
+        aimbotConn:Disconnect()
+        aimbotConn = nil
+    end
+end
+
+-- NOCLIP
+local function enableNoclip()
+    if noclipConn then return end
+    noclipConn = RunService.Heartbeat:Connect(function()
+        local c = Player.Character
+        if not c then return end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                part.CanCollide = false
+            end
+        end
+    end)
+end
+
+local function disableNoclip()
+    if noclipConn then
+        noclipConn:Disconnect()
+        noclipConn = nil
+    end
+    for part, val in pairs(originalCollides) do
+        if part and part.Parent then
+            pcall(function() part.CanCollide = val end)
+        end
+    end
+    originalCollides = {}
+end
+
+-- TELA DE AUTENTICAÇÃO
+local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
+local keyBox      = makeTextBox("Digite sua Key")
+local verifyBtn
+local getBtn
+
+local function verifyKey()
+    if authenticated then return end
+    if not requestFunction then
+        statusLabel.Text = "HTTP indisponível"
+        return
+    end
+    if keyBox.Text == "" then
+        statusLabel.Text = "Digite a Key"
+        return
+    end
+
+    statusLabel.Text = "Verificando..."
+
+    local ok, resp = pcall(function()
+        return requestFunction({
+            Url = API_URL,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"]  = "application/json",
+                ["apikey"]        = PUBLIC_KEY,
+                ["Authorization"] = "Bearer " .. PUBLIC_KEY
+            },
+            Body = HttpService:JSONEncode({
+                action    = "verify",
+                player_id = Player.Name,
+                key       = keyBox.Text
+            })
+        })
+    end)
+
+    if not ok or not resp or not resp.Body then
+        statusLabel.Text = "Erro de conexão"
+        return
+    end
+
+    local decoded, result = pcall(function()
+        return HttpService:JSONDecode(resp.Body)
+    end)
+
+    if not decoded or type(result) ~= "table" then
+        statusLabel.Text = "Resposta inválida"
+        return
+    end
+
+    if result.valid == true then
+        authenticated = true
+
+        statusLabel:Destroy()
+        keyBox:Destroy()
+        verifyBtn:Destroy()
+        getBtn:Destroy()
+
+        currentY = 0
+        content.Size = UDim2.new(1, 0, 0, 1)
+
+        makeLabel("ACESSO AUTORIZADO", Color3.fromRGB(45, 255, 110), 15)
+        makeLabel("Jogador: " .. Player.Name, Color3.fromRGB(45, 255, 110), 13)
+
+        espBtn = makeButton("ESP: OFF", toggleESP)
+
+        local speedBtn
+        speedBtn = makeButton("VELOCIDADE: OFF", function()
+            speedEnabled = not speedEnabled
+            local h = getHumanoid()
+            if h then h.WalkSpeed = speedEnabled and 28 or 16 end
+            speedBtn.Text = "VELOCIDADE: " .. (speedEnabled and "ON" or "OFF")
+        end)
+
+        local jumpBtn
+        jumpBtn = makeButton("PULO: OFF", function()
+            jumpEnabled = not jumpEnabled
+            local h = getHumanoid()
+            if h then
+                h.UseJumpPower = true
+                h.JumpPower = jumpEnabled and 70 or 50
+            end
+            jumpBtn.Text = "PULO: " .. (jumpEnabled and "ON" or "OFF")
+        end)
+
+        local noclipBtn
+        noclipBtn = makeButton("NOCLIP: OFF", function()
+            noclipEnabled = not noclipEnabled
+            if noclipEnabled then enableNoclip() else disableNoclip() end
+            noclipBtn.Text = "NOCLIP: " .. (noclipEnabled and "ON" or "OFF")
+        end)
+
+        local aimBtn
+        aimBtn = makeButton("AIMBOT: OFF", function()
+            aimbotEnabled = not aimbotEnabled
+            if aimbotEnabled then startAimbot() else stopAimbot() end
+            aimBtn.Text = "AIMBOT: " .. (aimbotEnabled and "ON" or "OFF")
+        end)
+
+        makeButton(
+            "AUTO-TIRO: EM DESENVOLVIMENTO",
+            nil,
+            Color3.fromRGB(30, 30, 30),
+            Color3.fromRGB(120, 140, 125)
+        )
+
+        makeLabel("Jogadores: " .. #Players:GetPlayers(), Color3.fromRGB(45, 255, 110), 13)
+
+        scrollY = 0
+        clampScroll()
+    else
+        statusLabel.Text = result.message or "Key inválida"
+    end
+end
+    verifyBtn = makeButton("VERIFICAR KEY", verifyKey)
+    getBtn = makeButton("GET KEY", function()
+        pcall(function()
+            if setclipboard then setclipboard(SITE_URL) end
+        end)
+        statusLabel.Text = "Link da Key copiado"
+    end)
+
+    -- EVENTOS DE JOGADORES
+    Players.PlayerAdded:Connect(function(p)
+        if p == Player then return end
+        p.CharacterAdded:Connect(function()
+            task.wait(1)
+            if espEnabled and authenticated then createESP(p) end
+        end)
+    end)
+
+    Players.PlayerRemoving:Connect(function(p)
+        removeESP(p)
+    end)
+
+    Player.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if speedEnabled then
+            local h = getHumanoid()
+            if h then h.WalkSpeed = 28 end
+        end
+        if jumpEnabled then
+            local h = getHumanoid()
+            if h then
+                h.UseJumpPower = true
+                h.JumpPower = 70
+            end
+        end
+        if noclipEnabled then
+            disableNoclip()
+            enableNoclip()
+        end
+        if espEnabled and authenticated then refreshESP() end
+    end)
+end
+
+buildGUI()
+
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if not gui or not gui.Parent then
+            pcall(buildGUI)
+        end
+    end
+end)
+
+print("[BOBLOX] v1.1 carregado")
