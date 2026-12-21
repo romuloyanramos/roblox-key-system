@@ -135,6 +135,27 @@ button:disabled {
   color: #39ff70;
   border: 1px solid #285c32;
 }
+
+.username-input {
+  width: 100%;
+  padding: 14px;
+  margin-top: 5px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  border: 1px solid #285c32;
+  background: #080c09;
+  color: white;
+  outline: none;
+  font-size: 14px;
+}
+
+.username-input:focus {
+  border-color: #39ff70;
+}
+
+.username-input::placeholder {
+  color: #718477;
+}
 </style>
 </head>
 
@@ -160,13 +181,19 @@ button:disabled {
   <div class="task">
     <h2>02 — WAITING TIME</h2>
     <p>Aguarde o tempo necessário para liberar a próxima etapa.</p>
-    <div class="timer" id="waitTimer">Aguardando etapa anterior...</div>
+    <div class="timer" id="waitTimer">
+      Aguardando etapa anterior...
+    </div>
   </div>
 
   <div class="task">
     <h2>03 — JOIN DISCORD</h2>
     <p>Visite nosso servidor da comunidade.</p>
-    <button id="discordButton" class="secondary" onclick="startDiscord()" disabled>
+    <button
+      id="discordButton"
+      class="secondary"
+      onclick="startDiscord()"
+      disabled>
       ENTRAR NO DISCORD
     </button>
     <div class="timer" id="discordTimer"></div>
@@ -174,10 +201,24 @@ button:disabled {
 
   <div class="task">
     <h2>04 — GET YOUR KEY</h2>
-    <p>Conclua as etapas para liberar sua Key.</p>
-    <button id="continueButton" onclick="finish()" disabled>
+    <p>Digite seu nome de usuário do Roblox para gerar sua Key.</p>
+
+    <input
+      type="text"
+      id="username"
+      class="username-input"
+      placeholder="Digite seu username..."
+      maxlength="20"
+      autocomplete="off"
+      spellcheck="false">
+
+    <button
+      id="continueButton"
+      onclick="finish()"
+      disabled>
       PROSSEGUIR
     </button>
+
     <div class="timer" id="keyResult"></div>
   </div>
 
@@ -204,12 +245,14 @@ let generatedKey = "";
 function countdown(seconds, display, callback) {
   let remaining = seconds;
 
-  display.textContent = "Aguarde " + remaining + " segundos...";
+  display.textContent =
+    "Aguarde " + remaining + " segundos...";
 
   const timer = setInterval(() => {
     remaining--;
 
-    display.textContent = "Aguarde " + remaining + " segundos...";
+    display.textContent =
+      "Aguarde " + remaining + " segundos...";
 
     if (remaining <= 0) {
       clearInterval(timer);
@@ -236,25 +279,34 @@ function startAd() {
   blank.document.title = "ROBLOX";
   blank.document.body.style.background = "#080c09";
 
-  countdown(10, document.getElementById("adTimer"), () => {
-    adDone = true;
-    adRunning = false;
+  countdown(
+    10,
+    document.getElementById("adTimer"),
+    () => {
+      adDone = true;
+      adRunning = false;
 
-    document.getElementById("adButton").textContent =
-      "ANÚNCIO CONCLUÍDO";
+      document.getElementById("adButton").textContent =
+        "ANÚNCIO CONCLUÍDO";
 
-    document.getElementById("adButton").disabled = true;
+      document.getElementById("adButton").disabled = true;
 
-    countdown(30, document.getElementById("waitTimer"), () => {
-      document.getElementById("discordButton").disabled = false;
+      countdown(
+        30,
+        document.getElementById("waitTimer"),
+        () => {
+          document.getElementById("discordButton").disabled =
+            false;
 
-      document.getElementById("waitTimer").textContent =
-        "Etapa liberada!";
+          document.getElementById("waitTimer").textContent =
+            "Etapa liberada!";
 
-      document.getElementById("status").textContent =
-        "Primeira etapa concluída!";
-    });
-  });
+          document.getElementById("status").textContent =
+            "Primeira etapa concluída!";
+        }
+      );
+    }
+  );
 }
 
 function startDiscord() {
@@ -262,51 +314,69 @@ function startDiscord() {
 
   discordRunning = true;
 
-  window.open("https://discord.gg/Ft6dz22s9e", "_blank");
+  window.open(
+    "https://discord.gg/Ft6dz22s9e",
+    "_blank"
+  );
 
-  countdown(20, document.getElementById("discordTimer"), () => {
-    discordDone = true;
-    discordRunning = false;
+  countdown(
+    20,
+    document.getElementById("discordTimer"),
+    () => {
+      discordDone = true;
+      discordRunning = false;
 
-    document.getElementById("discordButton").textContent =
-      "DISCORD CONCLUÍDO";
+      document.getElementById("discordButton").textContent =
+        "DISCORD CONCLUÍDO";
 
-    document.getElementById("discordButton").disabled = true;
+      document.getElementById("discordButton").disabled =
+        true;
 
-    document.getElementById("continueButton").disabled = false;
+      document.getElementById("continueButton").disabled =
+        false;
 
-    document.getElementById("discordTimer").textContent =
-      "Etapa concluída!";
+      document.getElementById("discordTimer").textContent =
+        "Etapa concluída!";
 
-    document.getElementById("status").textContent =
-      "Todas as etapas concluídas!";
-  });
+      document.getElementById("status").textContent =
+        "Todas as etapas concluídas!";
+    }
+  );
 }
 
 async function finish() {
   if (!adDone || !discordDone || generating) return;
 
-  const playerId = prompt(
-    "Digite seu Roblox UserId para vincular sua Key:"
-  );
+  const usernameInput =
+    document.getElementById("username");
 
-  if (playerId === null) return;
+  const username = usernameInput.value.trim();
 
-  if (!/^[0-9]{1,20}$/.test(playerId.trim())) {
+  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
     document.getElementById("status").textContent =
-      "Digite um Roblox UserId numérico válido.";
+      "Digite um nome de usuário válido.";
+
     return;
   }
 
   generating = true;
 
-  const button = document.getElementById("continueButton");
-  const status = document.getElementById("status");
-  const result = document.getElementById("keyResult");
+  const button =
+    document.getElementById("continueButton");
+
+  const status =
+    document.getElementById("status");
+
+  const result =
+    document.getElementById("keyResult");
 
   button.disabled = true;
   button.textContent = "GERANDO KEY...";
-  status.textContent = "Conectando ao servidor...";
+
+  status.textContent =
+    "Conectando ao servidor...";
+
+  result.textContent = "";
 
   try {
     const response = await fetch(API_URL, {
@@ -317,14 +387,16 @@ async function finish() {
       },
       body: JSON.stringify({
         action: "generate",
-        player_id: playerId.trim()
+        player_id: username
       })
     });
 
     const data = await response.json();
 
     if (!response.ok || data.ok !== true) {
-      throw new Error(data.message || "Erro ao gerar Key.");
+      throw new Error(
+        data.message || "Erro ao gerar Key."
+      );
     }
 
     const key =
@@ -333,30 +405,33 @@ async function finish() {
       data.result?.key;
 
     if (!key || typeof key !== "string") {
-      throw new Error("A API não retornou uma Key.");
+      throw new Error(
+        "A API não retornou uma Key."
+      );
     }
 
     generatedKey = key;
 
-    result.innerHTML = `
-      <div style="margin-top:15px;">
-        <strong id="generatedKey"></strong>
-      </div>
+    const keyDisplay = document.createElement("strong");
+    keyDisplay.textContent = generatedKey;
 
-      <button class="copy-button" onclick="copyKey()">
-        COPY KEY
-      </button>
-    `;
+    const copyButton = document.createElement("button");
+    copyButton.className = "copy-button";
+    copyButton.textContent = "COPY KEY";
+    copyButton.onclick = copyKey;
 
-    document.getElementById("generatedKey").textContent =
-      generatedKey;
+    result.appendChild(keyDisplay);
+    result.appendChild(copyButton);
 
-    status.textContent = "Key gerada com sucesso!";
+    status.textContent =
+      "Key gerada para " + username + "!";
 
     button.textContent = "KEY GERADA";
 
+    usernameInput.disabled = true;
+
   } catch (error) {
-    console.error("BOBLOX:", error);
+    console.error("BOBLOX API:", error);
 
     status.textContent =
       "Erro: " + error.message;
