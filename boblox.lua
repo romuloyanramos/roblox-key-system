@@ -1,4 +1,4 @@
--- BOBLOX | v1.6 (Parte 1/3)
+-- BOBLOX | v1.7 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -28,6 +28,7 @@ local espObjects      = {}
 local espLines        = {}
 local espLineConn     = nil
 local noclipConn      = nil
+local noclipBV        = nil
 local aimbotConn      = nil
 local flyConn         = nil
 local flyBV           = nil
@@ -67,7 +68,6 @@ local function buildGUI()
         c.Parent = obj
     end
 
-    -- BOTÃO FLUTUANTE "B"
     orb = Instance.new("TextButton")
     orb.Name = "BOBLOX_ORB"
     orb.Size = UDim2.fromOffset(55, 55)
@@ -128,7 +128,6 @@ local function buildGUI()
         end
     end)
 
-    -- JANELA
     win = Instance.new("Frame")
     win.Name = "BOBLOX_WIN"
     win.Size = UDim2.fromOffset(300, 400)
@@ -158,7 +157,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.6"
+    title.Text = "BOBLOX | v1.7"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -541,74 +540,89 @@ local function toggleEspLine()
 end
 
 -- ========================================================
--- NOCLIP CORRIGIDO (sem PlatformStand, sem cair do chão)
+-- NOCLIP v1.7: CanCollide=false em TUDO + BodyVelocity Z=0
+-- para não cair do chão
 -- ========================================================
-local function applyNoclipOnce()
-    local char = Player.Character
-    if not char then return end
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.PlatformStand = false
-    end
-    for _, part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            if part.Name == "HumanoidRootPart" then
-                part.CanCollide = true
-            else
-                if originalCollides[part] == nil then
-                    originalCollides[part] = part.CanCollide
-                end
-                part.CanCollide = false
-            end
-        end
-    end
-end
-
-local function enableNoclip()
-    if noclipConn then return end
-    applyNoclipOnce()
-    noclipConn = RunService.Heartbeat:Connect(function()
-        local c = Player.Character
-        if not c then return end
-        local hum = c:FindFirstChildOfClass("Humanoid")
-        if hum and hum.PlatformStand then
-            hum.PlatformStand = false
-        end
-        for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") then
-                if part.Name == "HumanoidRootPart" then
-                    if not part.CanCollide then
-                        part.CanCollide = true
-                    end
-                else
-                    if part.CanCollide then
-                        if originalCollides[part] == nil then
-                            originalCollides[part] = true
-                        end
-                        part.CanCollide = false
-                    end
-                end
-            end
-        end
-    end)
-end
-
 local function disableNoclip()
     if noclipConn then
         noclipConn:Disconnect()
         noclipConn = nil
     end
+    if noclipBV then
+        pcall(function() noclipBV:Destroy() end)
+        noclipBV = nil
+    end
     local c = Player.Character
     if c then
-        local h = c:FindFirstChildOfClass("Humanoid")
-        if h then h.PlatformStand = false end
-    end
-    for part, val in pairs(originalCollides) do
-        if part and part.Parent then
-            pcall(function() part.CanCollide = val end)
+        for part, val in pairs(originalCollides) do
+            if part and part.Parent then
+                pcall(function() part.CanCollide = val end)
+            end
         end
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum then hum.PlatformStand = false end
     end
     originalCollides = {}
+end
+
+local function enableNoclip()
+    if noclipConn then return end
+
+    local char = Player.Character
+    if not char then return end
+
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local hum  = char:FindFirstChildOfClass("Humanoid")
+
+    if hum then
+        hum.PlatformStand = false
+    end
+
+    -- Salva colisões e desliga TUDO
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            originalCollides[part] = part.CanCollide
+            part.CanCollide = false
+        end
+    end
+
+    -- Impede cair (velocidade vertical = 0 contínua)
+    if root then
+        local old = root:FindFirstChild("BOBLOX_NOCLIP_BV")
+        if old then old:Destroy() end
+        noclipBV = Instance.new("BodyVelocity")
+        noclipBV.Name = "BOBLOX_NOCLIP_BV"
+        noclipBV.MaxForce = Vector3.new(0, 1e5, 0)
+        noclipBV.Velocity = Vector3.new(0, 0, 0)
+        noclipBV.Parent = root
+    end
+
+    noclipConn = RunService.Heartbeat:Connect(function()
+        local c = Player.Character
+        if not c then return end
+        local h = c:FindFirstChildOfClass("Humanoid")
+        if h and h.PlatformStand then
+            h.PlatformStand = false
+        end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+        local r = c:FindFirstChild("HumanoidRootPart")
+        if r then
+            local bv = r:FindFirstChild("BOBLOX_NOCLIP_BV")
+            if not bv then
+                noclipBV = Instance.new("BodyVelocity")
+                noclipBV.Name = "BOBLOX_NOCLIP_BV"
+                noclipBV.MaxForce = Vector3.new(0, 1e5, 0)
+                noclipBV.Velocity = Vector3.new(0, 0, 0)
+                noclipBV.Parent = r
+            else
+                bv.Velocity = Vector3.new(0, 0, 0)
+            end
+        end
+    end)
 end
 
 -- FLY
@@ -991,4 +1005,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.6 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v1.7 carregado | Desenvolvedor Tom")
