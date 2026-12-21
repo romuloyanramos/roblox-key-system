@@ -173,14 +173,14 @@ button:disabled {
 
   <div class="task">
     <h2>01 — ADVERTISEMENT</h2>
-    <p>Abra a página demonstrativa e aguarde 10 segundos.</p>
-    <button id="adButton" onclick="startAd()">ABRIR ANÚNCIO</button>
+    <p> Quando a página abrir volte e aguarde 10 segundos.</p>
+    <button id="adButton" onclick="startAd()">UNLOCK</button>
     <div class="timer" id="adTimer"></div>
   </div>
 
   <div class="task">
     <h2>02 — WAITING TIME</h2>
-    <p>Aguarde o tempo necessário para liberar a próxima etapa.</p>
+    <p>Aguarde o tempo de verificação para liberar a próxima etapa.</p>
     <div class="timer" id="waitTimer">
       Aguardando etapa anterior...
     </div>
@@ -287,7 +287,7 @@ function startAd() {
       adRunning = false;
 
       document.getElementById("adButton").textContent =
-        "ANÚNCIO CONCLUÍDO";
+        "CONCLUÍDO";
 
       document.getElementById("adButton").disabled = true;
 
@@ -315,7 +315,7 @@ function startDiscord() {
   discordRunning = true;
 
   window.open(
-    "https://discord.gg/Ft6dz22s9e",
+    "https://discord.gg/AZcfbDT2aP",
     "_blank"
   );
 
@@ -327,7 +327,7 @@ function startDiscord() {
       discordRunning = false;
 
       document.getElementById("discordButton").textContent =
-        "DISCORD CONCLUÍDO";
+        "CONCLUÍDO";
 
       document.getElementById("discordButton").disabled =
         true;
