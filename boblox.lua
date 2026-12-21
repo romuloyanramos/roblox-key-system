@@ -1,4 +1,4 @@
--- BOBLOX | v1.9 (Parte 1/3)
+-- BOBLOX | v2.0 (Parte 1/3)
 local Players          = game:GetService("Players")
 local HttpService      = game:GetService("HttpService")
 local CoreGui          = game:GetService("CoreGui")
@@ -23,12 +23,12 @@ local jumpEnabled     = false
 local noclipEnabled   = false
 local aimbotEnabled   = false
 local flyEnabled      = false
+local multiJumpEnabled = false
 
 local espObjects      = {}
 local espLines        = {}
 local espLineConn     = nil
 local noclipConn      = nil
-local noclipBV        = nil
 local aimbotConn      = nil
 local flyConn         = nil
 local flyBV           = nil
@@ -38,6 +38,14 @@ local otherPlayersCollide = {}
 
 local savedCFrame     = nil
 local FLY_SPEED       = 55
+
+local currentSpeed    = 16
+local currentJump     = 50
+
+local multiJumpCount  = 0
+local MAX_MULTI_JUMPS = 5
+local multiJumpConn   = nil
+local wasInAir        = false
 
 local gui, orb, win
 
@@ -158,7 +166,7 @@ local function buildGUI()
     title.Size = UDim2.new(1, -45, 1, 0)
     title.Position = UDim2.fromOffset(14, 0)
     title.BackgroundTransparency = 1
-    title.Text = "BOBLOX | v1.9"
+    title.Text = "BOBLOX | v2.0"
     title.TextColor3 = Color3.fromRGB(45, 255, 110)
     title.TextSize = 19
     title.Font = Enum.Font.GothamBold
@@ -331,6 +339,108 @@ local function buildGUI()
         t.Parent = content
         corner(t, 8)
         return t
+    end
+
+    -- ========================================================
+    -- SLIDER (arrastável, com label dinâmica)
+    -- ========================================================
+    local function makeSlider(labelText, minVal, maxVal, currentVal, suffix, onChange)
+        local h = 56
+        local y = nextPosition(h)
+
+        local container = Instance.new("Frame")
+        container.Size = UDim2.new(1, 0, 0, h)
+        container.Position = UDim2.fromOffset(0, y)
+        container.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
+        container.BorderSizePixel = 0
+        container.ZIndex = 41
+        container.Parent = content
+        corner(container, 8)
+
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, -10, 0, 20)
+        label.Position = UDim2.fromOffset(8, 2)
+        label.BackgroundTransparency = 1
+        label.Text = labelText .. " " .. tostring(currentVal) .. (suffix or "")
+        label.TextColor3 = Color3.fromRGB(45, 255, 110)
+        label.TextSize = 13
+        label.Font = Enum.Font.GothamBold
+        label.TextXAlignment = Enum.TextXAlignment.Left
+        label.ZIndex = 42
+        label.Parent = container
+
+        local track = Instance.new("Frame")
+        track.Size = UDim2.new(1, -16, 0, 14)
+        track.Position = UDim2.new(0, 8, 0, 28)
+        track.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
+        track.BorderSizePixel = 0
+        track.ZIndex = 42
+        track.Parent = container
+        corner(track, 7)
+
+        local fill = Instance.new("Frame")
+        fill.Size = UDim2.new(0, 0, 1, 0)
+        fill.Position = UDim2.new(0, 0, 0, 0)
+        fill.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
+        fill.BorderSizePixel = 0
+        fill.ZIndex = 43
+        fill.Parent = track
+        corner(fill, 7)
+
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.fromOffset(20, 20)
+        knob.Position = UDim2.new(0, -10, 0.5, -10)
+        knob.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
+        knob.BorderSizePixel = 0
+        knob.ZIndex = 44
+        knob.Parent = track
+        local kc = Instance.new("UICorner")
+        kc.CornerRadius = UDim.new(1, 0)
+        kc.Parent = knob
+
+        local function updateVisual(value)
+            local t = (value - minVal) / (maxVal - minVal)
+            fill.Size = UDim2.new(t, 0, 1, 0)
+            knob.Position = UDim2.new(t, -10, 0.5, -10)
+            label.Text = labelText .. " " .. tostring(value) .. (suffix or "")
+        end
+
+        local function setFromX(absX)
+            local trackAbsX = track.AbsolutePosition.X
+            local trackW = track.AbsoluteSize.X
+            if trackW <= 0 then return end
+            local t = math.clamp((absX - trackAbsX) / trackW, 0, 1)
+            local value = minVal + (maxVal - minVal) * t
+            value = math.floor(value + 0.5)
+            updateVisual(value)
+            if onChange then onChange(value) end
+        end
+
+        local dragging = false
+        track.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch
+                or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = true
+                setFromX(input.Position.X)
+            end
+        end)
+
+        UserInputService.InputChanged:Connect(function(input)
+            if not dragging then return end
+            if input.UserInputType ~= Enum.UserInputType.Touch
+                and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+            setFromX(input.Position.X)
+        end)
+
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch
+                or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = false
+            end
+        end)
+
+        updateVisual(currentVal)
+        return container
     end
 
     local scrollY = 0
@@ -541,11 +651,7 @@ local function toggleEspLine()
 end
 
 -- ========================================================
--- NOCLIP v1.9:
---  - CanCollide = false em todas as partes do jogador
---  - Outros jogadores também ficam sem colisão
---  - Gravidade NORMAL (sem BodyVelocity) → não voa
---  - Só garante que o Humanoid não fica em PlatformStand
+-- NOCLIP (gravidade normal)
 -- ========================================================
 local function applyNoclipToCharacter(char)
     if not char then return end
@@ -587,10 +693,6 @@ local function disableNoclip()
     if noclipConn then
         noclipConn:Disconnect()
         noclipConn = nil
-    end
-    if noclipBV then
-        pcall(function() noclipBV:Destroy() end)
-        noclipBV = nil
     end
     local c = Player.Character
     if c then
@@ -636,7 +738,9 @@ local function enableNoclip()
     end)
 end
 
+-- ========================================================
 -- FLY
+-- ========================================================
 local function stopFly()
     if flyConn then
         flyConn:Disconnect()
@@ -762,6 +866,91 @@ local function toggleFly()
     end
 end
 
+-- ========================================================
+-- PULO MÚLTIPLO
+-- ========================================================
+local function resetMultiJump()
+    multiJumpCount = 0
+    wasInAir = false
+end
+
+local function startMultiJump()
+    if multiJumpConn then return end
+    multiJumpCount = 0
+    wasInAir = false
+
+    multiJumpConn = RunService.Heartbeat:Connect(function()
+        if not multiJumpEnabled then return end
+        local char = Player.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local state = hum:GetState()
+        local inAir = (state == Enum.HumanoidStateType.Freefall
+                    or state == Enum.HumanoidStateType.Jumping
+                    or state == Enum.HumanoidStateType.Flying)
+
+        -- Se tocou o chão → reseta contador
+        if not inAir then
+            if wasInAir then
+                multiJumpCount = 0
+            end
+            wasInAir = false
+        else
+            wasInAir = true
+        end
+    end)
+
+    -- Detecta tecla Espaço pressionada no ar
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if gp then return end
+        if not multiJumpEnabled then return end
+        local isJumpKey = (input.KeyCode == Enum.KeyCode.Space)
+                       or (input.UserInputType == Enum.UserInputType.Touch and false)
+        if not isJumpKey then return end
+
+        local char = Player.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local state = hum:GetState()
+        local inAir = (state == Enum.HumanoidStateType.Freefall
+                    or state == Enum.HumanoidStateType.Jumping)
+
+        if inAir and multiJumpCount < MAX_MULTI_JUMPS then
+            multiJumpCount = multiJumpCount + 1
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if root then
+                local oldVel = root.AssemblyLinearVelocity
+                root.AssemblyLinearVelocity = Vector3.new(oldVel.X, currentJump, oldVel.Z)
+            end
+        end
+    end)
+end
+
+local function stopMultiJump()
+    if multiJumpConn then
+        multiJumpConn:Disconnect()
+        multiJumpConn = nil
+    end
+    resetMultiJump()
+end
+
+local multiJumpBtn
+local function toggleMultiJump()
+    multiJumpEnabled = not multiJumpEnabled
+    if multiJumpEnabled then
+        startMultiJump()
+    else
+        stopMultiJump()
+    end
+    if multiJumpBtn then
+        multiJumpBtn.Text = "PULO MÚLTIPLO: " .. (multiJumpEnabled and "ON" or "OFF")
+    end
+end
+
 -- AIMBOT
 local AIM_FOV = 150
 local AIM_SMOOTH = 0.15
@@ -877,24 +1066,24 @@ local function verifyKey()
         espBtn = makeButton("ESP: OFF", toggleESP)
         espLineBtn = makeButton("ESP LINHA: OFF", toggleEspLine)
 
-        local speedBtn
-        speedBtn = makeButton("VELOCIDADE: OFF", function()
-            speedEnabled = not speedEnabled
+        -- Slider de Velocidade (16 a 200)
+        makeSlider("VELOCIDADE:", 16, 200, currentSpeed, "", function(v)
+            currentSpeed = v
             local h = getHumanoid()
-            if h then h.WalkSpeed = speedEnabled and 28 or 16 end
-            speedBtn.Text = "VELOCIDADE: " .. (speedEnabled and "ON" or "OFF")
+            if h then h.WalkSpeed = v end
         end)
 
-        local jumpBtn
-        jumpBtn = makeButton("PULO: OFF", function()
-            jumpEnabled = not jumpEnabled
+        -- Slider de Pulo (50 a 300)
+        makeSlider("PULO:", 50, 300, currentJump, "", function(v)
+            currentJump = v
             local h = getHumanoid()
             if h then
                 h.UseJumpPower = true
-                h.JumpPower = jumpEnabled and 70 or 50
+                h.JumpPower = v
             end
-            jumpBtn.Text = "PULO: " .. (jumpEnabled and "ON" or "OFF")
         end)
+
+        multiJumpBtn = makeButton("PULO MÚLTIPLO: OFF", toggleMultiJump)
 
         local noclipBtn
         noclipBtn = makeButton("NOCLIP: OFF", function()
@@ -982,16 +1171,14 @@ end
 
     Player.CharacterAdded:Connect(function()
         task.wait(0.5)
-        if speedEnabled then
-            local h = getHumanoid()
-            if h then h.WalkSpeed = 28 end
-        end
-        if jumpEnabled then
+        if authenticated then
             local h = getHumanoid()
             if h then
+                h.WalkSpeed = currentSpeed
                 h.UseJumpPower = true
-                h.JumpPower = 70
+                h.JumpPower = currentJump
             end
+            resetMultiJump()
         end
         if noclipEnabled then
             disableNoclip()
@@ -1016,4 +1203,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v1.9 carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.0 carregado | Desenvolvedor Tom")
