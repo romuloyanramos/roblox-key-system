@@ -1,4 +1,4 @@
--- BOBLOX | v2.2
+-- BOBLOX | v2.2.1
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
@@ -111,7 +111,7 @@ win.Size = UDim2.fromOffset(300, 400)
 win.Position = UDim2.new(0.5, -150, 0.5, -200)
 win.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
 win.Active = true
-win.ClipsDescendants = true
+win.ClipsDescendants = false
 win.ZIndex = 40
 win.Parent = gui
 corner(win, 12)
@@ -126,7 +126,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -45, 1, 0)
 title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "BOBLOX | v2.2"
+title.Text = "BOBLOX | v2.2.1"
 title.TextColor3 = Color3.fromRGB(45, 255, 110)
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -193,12 +193,12 @@ local viewport = Instance.new("Frame")
 viewport.Size = UDim2.new(1, -26, 1, -72)
 viewport.Position = UDim2.fromOffset(10, 46)
 viewport.BackgroundTransparency = 1
-viewport.ClipsDescendants = true
+viewport.ClipsDescendants = false
 viewport.Active = true
 viewport.Parent = win
 
 local content = Instance.new("Frame")
-content.Size = UDim2.new(1, 0, 0, 0)
+content.Size = UDim2.new(1, 0, 0, 1000)
 content.BackgroundTransparency = 1
 content.Parent = viewport
 
@@ -206,7 +206,7 @@ local currentY = 0
 local function nextPosition(h)
     local y = currentY
     currentY = currentY + h + 8
-    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1))
+    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1000))
     return y
 end
 local function makeLabel(text, color, size)
@@ -486,20 +486,22 @@ local function verifyKey()
         verifyBtn:Destroy()
         getBtn:Destroy()
         currentY = 0
-        content.Size = UDim2.new(1, 0, 0, 1)
+        content.Size = UDim2.new(1, 0, 0, 1000)
         buildMainPanel()
     else
         statusLabel.Text = result.message or "Key inválida"
     end
 end
-    verifyBtn = makeButton("VERIFICAR KEY", verifyKey)
-
-    getBtn = makeButton("GET KEY", function(b)
+    verifyBtn = makeButton("VERIFICAR KEY", nil)
+    getBtn = makeButton("GET KEY", nil)
+    verifyBtn.MouseButton1Click:Connect(verifyKey)
+    getBtn.MouseButton1Click:Connect(function()
         pcall(function()
             if setclipboard then setclipboard(SITE_URL) end
         end)
         statusLabel.Text = "Link da Key copiado"
     end)
+    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1000))
 end
 buildGUI()
 
@@ -512,4 +514,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.2.1 Universal carregado | Desenvolvedor Tom")
