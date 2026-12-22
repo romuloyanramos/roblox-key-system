@@ -21,15 +21,26 @@ local invisEnabled = false
 local godModeEnabled = false
 local autoRespawnEnabled = false
 local antiAfkEnabled = false
+local multiJumpEnabled = false
+local aimbotEnabled = false
 
 local noclipConn = nil
 local invisConn = nil
 local godConn = nil
 local autoRespawnConn = nil
 local antiAfkConn = nil
+local multiJumpConn = nil
+local aimbotConn = nil
+
 local savedCFrame = nil
 local currentSpeed = 16
 local currentJump = 50
+local multiJumpCount = 0
+local MAX_MULTI_JUMPS = 100
+local AIM_FOV = 150
+local AIM_SMOOTH = 0.15
+
+local originalTransparency = {}
 local gui, orb, win
 local function pickParent()
     if gethui then
@@ -49,6 +60,89 @@ end
 local function getRoot()
     local c = Player.Character
     return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function startMultiJump()
+    if multiJumpConn then return end
+    multiJumpCount = 0
+    multiJumpConn = RunService.Heartbeat:Connect(function()
+        if not multiJumpEnabled then return end
+        local char = Player.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+        local state = hum:GetState()
+        local inAir = (state == Enum.HumanoidStateType.Freefall
+                    or state == Enum.HumanoidStateType.Jumping)
+        if not inAir and multiJumpCount > 0 then multiJumpCount = 0 end
+    end)
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if gp or not multiJumpEnabled then return end
+        if input.KeyCode ~= Enum.KeyCode.Space then return end
+        local char = Player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
+        local state = hum:GetState()
+        local inAir = (state == Enum.HumanoidStateType.Freefall
+                    or state == Enum.HumanoidStateType.Jumping)
+        if inAir and multiJumpCount < MAX_MULTI_JUMPS then
+            multiJumpCount = multiJumpCount + 1
+            local oldVel = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(oldVel.X, currentJump, oldVel.Z)
+        end
+    end)
+end
+
+local function stopMultiJump()
+    if multiJumpConn then
+        multiJumpConn:Disconnect()
+        multiJumpConn = nil
+    end
+    multiJumpCount = 0
+end
+
+local function getClosestTarget()
+    local mousePos = UserInputService:GetMouseLocation()
+    local closest, minDist = nil, AIM_FOV
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum and hum.Health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    if dist < minDist then
+                        minDist = dist
+                        closest = head
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function startAimbot()
+    if aimbotConn then return end
+    aimbotConn = RunService.RenderStepped:Connect(function()
+        if not aimbotEnabled then return end
+        local target = getClosestTarget()
+        if target then
+            local camPos = Camera.CFrame.Position
+            Camera.CFrame = Camera.CFrame:Lerp(
+                CFrame.new(camPos, target.Position),
+                AIM_SMOOTH
+            )
+        end
+    end)
+end
+
+local function stopAimbot()
+    if aimbotConn then
+        aimbotConn:Disconnect()
+        aimbotConn = nil
+    end
 end
 local function buildGUI()
     local parent = pickParent()
@@ -312,6 +406,30 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
     l.TextXAlignment = Enum.TextXAlignment.Left
     l.ZIndex = 42
     l.Parent = c
+    local minusBtn = Instance.new("TextButton")
+    minusBtn.Size = UDim2.fromOffset(26, 22)
+    minusBtn.Position = UDim2.new(1, -60, 0, 4)
+    minusBtn.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
+    minusBtn.Text = "-"
+    minusBtn.TextColor3 = Color3.fromRGB(45, 255, 110)
+    minusBtn.TextSize = 16
+    minusBtn.Font = Enum.Font.GothamBold
+    minusBtn.Active = true
+    minusBtn.ZIndex = 43
+    minusBtn.Parent = c
+    corner(minusBtn, 4)
+    local plusBtn = Instance.new("TextButton")
+    plusBtn.Size = UDim2.fromOffset(26, 22)
+    plusBtn.Position = UDim2.new(1, -30, 0, 4)
+    plusBtn.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
+    plusBtn.Text = "+"
+    plusBtn.TextColor3 = Color3.fromRGB(45, 255, 110)
+    plusBtn.TextSize = 16
+    plusBtn.Font = Enum.Font.GothamBold
+    plusBtn.Active = true
+    plusBtn.ZIndex = 43
+    plusBtn.Parent = c
+    corner(plusBtn, 4)
     local track = Instance.new("Frame")
     track.Size = UDim2.new(1, -16, 0, 14)
     track.Position = UDim2.new(0, 8, 0, 36)
@@ -336,42 +454,8 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
         l.Text = labelText .. " " .. tostring(v)
         if onChange then onChange(v) end
     end
-    local dragging = false
-    local startX, startY
-    local isHorizontalDrag = false
-    track.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = true
-            isHorizontalDrag = false
-            startX = input.Position.X
-            startY = input.Position.Y
-            local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-            apply(minVal + (maxVal - minVal) * t)
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if not dragging then return end
-        if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
-        local dx = math.abs(input.Position.X - startX)
-        local dy = math.abs(input.Position.Y - startY)
-        if not isHorizontalDrag and dy > 8 and dy > dx then
-            dragging = false
-            return
-        end
-        if dx > 6 then
-            isHorizontalDrag = true
-        end
-        if isHorizontalDrag then
-            local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-            apply(minVal + (maxVal - minVal) * t)
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
-            isHorizontalDrag = false
-        end
-    end)
+    minusBtn.MouseButton1Click:Connect(function() apply(cur - 2) end)
+    plusBtn.MouseButton1Click:Connect(function() apply(cur + 2) end)
     apply(startVal)
     return c
 end
@@ -454,16 +538,35 @@ end
 
 local function enableInvis()
     if invisConn then return end
+    local char = Player.Character
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") or part:IsA("Decal") then
+            originalTransparency[part] = part.Transparency
+            part.Transparency = 1
+        end
+    end
     invisConn = RunService.Heartbeat:Connect(function()
         local c = Player.Character
         if not c then return end
         for _, part in ipairs(c:GetDescendants()) do
-            if part:IsA("BasePart") then part.LocalTransparencyModifier = 1 end
+            if part:IsA("BasePart") or part:IsA("Decal") then
+                part.Transparency = 1
+            end
         end
     end)
 end
 local function disableInvis()
     if invisConn then invisConn:Disconnect() invisConn = nil end
+    local char = Player.Character
+    if char then
+        for part, val in pairs(originalTransparency) do
+            if part and part.Parent then
+                pcall(function() part.Transparency = val end)
+            end
+        end
+    end
+    originalTransparency = {}
 end
 
 local function enableGodMode()
@@ -539,6 +642,21 @@ local function buildMainPanel()
         if h then h.UseJumpPower = true h.JumpPower = v end
     end)
 
+    makeButton("PULO MÚLTIPLO: OFF", function(b)
+        multiJumpEnabled = not multiJumpEnabled
+        if multiJumpEnabled then startMultiJump() else stopMultiJump() end
+        b.Text = "PULO MÚLTIPLO: " .. (multiJumpEnabled and "ON" or "OFF")
+    end)
+
+    makeSlider("FOV AIMBOT:", 20, 800, AIM_FOV, function(v) AIM_FOV = v end)
+    makeSlider("SUAVIZAÇÃO AIMBOT:", 1, 100, math.floor(AIM_SMOOTH * 100), function(v) AIM_SMOOTH = v / 100 end)
+
+    makeButton("AIMBOT: OFF", function(b)
+        aimbotEnabled = not aimbotEnabled
+        if aimbotEnabled then startAimbot() else stopAimbot() end
+        b.Text = "AIMBOT: " .. (aimbotEnabled and "ON" or "OFF")
+    end)
+
     makeButton("NOCLIP: OFF", function(b)
         noclipEnabled = not noclipEnabled
         if noclipEnabled then enableNoclip() else disableNoclip() end
@@ -600,59 +718,58 @@ local function buildMainPanel()
         b.Text = "RESET APLICADO"
     end)
 end
-    local function verifyKey()
-        if authenticated then return end
-        if not requestFunction then
-            statusLabel.Text = "HTTP indisponível"
-            return
-        end
-        if keyBox.Text == "" then
-            statusLabel.Text = "Digite a Key"
-            return
-        end
-        statusLabel.Text = "Verificando..."
-        local ok, resp = pcall(function()
-            return requestFunction({
-                Url = API_URL,
-                Method = "POST",
-                Headers = {
-                    ["Content-Type"] = "application/json",
-                    ["apikey"] = PUBLIC_KEY,
-                    ["Authorization"] = "Bearer " .. PUBLIC_KEY
-                },
-                Body = HttpService:JSONEncode({
-                    action = "verify",
-                    player_id = Player.Name,
-                    key = keyBox.Text
-                })
-            })
-        end)
-        if not ok or not resp or not resp.Body then
-            statusLabel.Text = "Erro de conexão"
-            return
-        end
-        local decoded, result = pcall(function()
-            return HttpService:JSONDecode(resp.Body)
-        end)
-        if not decoded or type(result) ~= "table" then
-            statusLabel.Text = "Resposta inválida"
-            return
-        end
-        if result.valid == true then
-            authenticated = true
-            statusLabel:Destroy()
-            keyBox:Destroy()
-            verifyBtn:Destroy()
-            getBtn:Destroy()
-            currentY = 0
-            content.Size = UDim2.new(1, 0, 0, 1)
-            buildMainPanel()
-            clampScroll()
-        else
-            statusLabel.Text = result.message or "Key inválida"
-        end
+local function verifyKey()
+    if authenticated then return end
+    if not requestFunction then
+        statusLabel.Text = "HTTP indisponível"
+        return
     end
-
+    if keyBox.Text == "" then
+        statusLabel.Text = "Digite a Key"
+        return
+    end
+    statusLabel.Text = "Verificando..."
+    local ok, resp = pcall(function()
+        return requestFunction({
+            Url = API_URL,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+                ["apikey"] = PUBLIC_KEY,
+                ["Authorization"] = "Bearer " .. PUBLIC_KEY
+            },
+            Body = HttpService:JSONEncode({
+                action = "verify",
+                player_id = Player.Name,
+                key = keyBox.Text
+            })
+        })
+    end)
+    if not ok or not resp or not resp.Body then
+        statusLabel.Text = "Erro de conexão"
+        return
+    end
+    local decoded, result = pcall(function()
+        return HttpService:JSONDecode(resp.Body)
+    end)
+    if not decoded or type(result) ~= "table" then
+        statusLabel.Text = "Resposta inválida"
+        return
+    end
+    if result.valid == true then
+        authenticated = true
+        statusLabel:Destroy()
+        keyBox:Destroy()
+        verifyBtn:Destroy()
+        getBtn:Destroy()
+        currentY = 0
+        content.Size = UDim2.new(1, 0, 0, 1)
+        buildMainPanel()
+        clampScroll()
+    else
+        statusLabel.Text = result.message or "Key inválida"
+    end
+end
     verifyBtn = makeButton("VERIFICAR KEY", nil)
     getBtn = makeButton("GET KEY", nil)
     verifyBtn.MouseButton1Click:Connect(verifyKey)
