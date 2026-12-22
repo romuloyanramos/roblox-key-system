@@ -9,7 +9,7 @@ local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
 local API_URL = "https://zisdhomfkajbxaapkhkq.supabase.co/functions/v1/roblox-api"
-local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOnug_Cs4dAmhk"
+local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOncg_Cs4dAmhk"
 local SITE_URL = "https://romuloyanramos.github.io/roblox-key-system/"
 
 local requestFunction = request or http_request
@@ -21,32 +21,31 @@ local invisEnabled = false
 local godModeEnabled = false
 local autoRespawnEnabled = false
 local antiAfkEnabled = false
-local multiJumpEnabled = false
-local aimbotEnabled = false
-local flyEnabled = false
+
+local espEnabled = false
+local espLineEnabled = false
+local espBoxEnabled = false
+local espDistEnabled = false
 
 local noclipConn = nil
 local invisConn = nil
 local godConn = nil
 local autoRespawnConn = nil
 local antiAfkConn = nil
-local multiJumpConn = nil
-local aimbotConn = nil
-local flyConn = nil
-local flyBV = nil
-local flyBG = nil
+
+local espObjects = {}
+local espLines = {}
+local espBoxes = {}
+local espDists = {}
+local espLineConn = nil
+local espBoxConn = nil
+local espDistConn = nil
 
 local savedCFrame = nil
 local currentSpeed = 16
 local currentJump = 50
-local multiJumpCount = 0
-local MAX_MULTI_JUMPS = 100
-local AIM_FOV = 150
-local AIM_SMOOTH = 0.15
-local FLY_SPEED = 55
-
 local originalTransparency = {}
-local gui, orb, win
+local gui, orb, win, espWindow
 local function pickParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -65,179 +64,6 @@ end
 local function getRoot()
     local c = Player.Character
     return c and c:FindFirstChild("HumanoidRootPart")
-end
-local function startMultiJump()
-    if multiJumpConn then return end
-    multiJumpCount = 0
-    multiJumpConn = RunService.Heartbeat:Connect(function()
-        if not multiJumpEnabled then return end
-        local char = Player.Character
-        if not char then return end
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if not hum then return end
-        local state = hum:GetState()
-        local inAir = (state == Enum.HumanoidStateType.Freefall
-                    or state == Enum.HumanoidStateType.Jumping)
-        if not inAir and multiJumpCount > 0 then multiJumpCount = 0 end
-    end)
-    UserInputService.InputBegan:Connect(function(input, gp)
-        if gp or not multiJumpEnabled then return end
-        if input.KeyCode ~= Enum.KeyCode.Space then return end
-        local char = Player.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        local hum  = char and char:FindFirstChildOfClass("Humanoid")
-        if not root or not hum then return end
-        local state = hum:GetState()
-        local inAir = (state == Enum.HumanoidStateType.Freefall
-                    or state == Enum.HumanoidStateType.Jumping)
-        if inAir and multiJumpCount < MAX_MULTI_JUMPS then
-            multiJumpCount = multiJumpCount + 1
-            local oldVel = root.AssemblyLinearVelocity
-            root.AssemblyLinearVelocity = Vector3.new(oldVel.X, currentJump, oldVel.Z)
-        end
-    end)
-end
-
-local function stopMultiJump()
-    if multiJumpConn then
-        multiJumpConn:Disconnect()
-        multiJumpConn = nil
-    end
-    multiJumpCount = 0
-end
-
-local function getClosestTarget()
-    local mousePos = UserInputService:GetMouseLocation()
-    local closest, minDist = nil, AIM_FOV
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= Player and p.Character then
-            local head = p.Character:FindFirstChild("Head")
-            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
-            if head and hum and hum.Health > 0 then
-                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
-                if onScreen then
-                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
-                    if dist < minDist then
-                        minDist = dist
-                        closest = head
-                    end
-                end
-            end
-        end
-    end
-    return closest
-end
-
-local function startAimbot()
-    if aimbotConn then return end
-    aimbotConn = RunService.RenderStepped:Connect(function()
-        if not aimbotEnabled then return end
-        local target = getClosestTarget()
-        if target then
-            local camPos = Camera.CFrame.Position
-            Camera.CFrame = Camera.CFrame:Lerp(
-                CFrame.new(camPos, target.Position),
-                AIM_SMOOTH
-            )
-        end
-    end)
-end
-
-local function stopAimbot()
-    if aimbotConn then
-        aimbotConn:Disconnect()
-        aimbotConn = nil
-    end
-end
-
-local function stopFly()
-    if flyConn then flyConn:Disconnect() flyConn = nil end
-    if flyBV then pcall(function() flyBV:Destroy() end) flyBV = nil end
-    if flyBG then pcall(function() flyBG:Destroy() end) flyBG = nil end
-    local h = getHumanoid()
-    if h then
-        pcall(function()
-            h.PlatformStand = false
-            if h.Parent then
-                local root = h.Parent:FindFirstChild("HumanoidRootPart")
-                if root then
-                    local old = root:FindFirstChild("BOBLOX_FLY")
-                    if old then old:Destroy() end
-                    local oldG = root:FindFirstChild("BOBLOX_FLY_GYRO")
-                    if oldG then oldG:Destroy() end
-                end
-            end
-        end)
-    end
-end
-
-local function startFly()
-    local char = Player.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local hum  = char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not hum then return end
-    stopFly()
-    flyBV = Instance.new("BodyVelocity")
-    flyBV.Name = "BOBLOX_FLY"
-    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-    flyBV.Velocity = Vector3.zero
-    flyBV.Parent = root
-    flyBG = Instance.new("BodyGyro")
-    flyBG.Name = "BOBLOX_FLY_GYRO"
-    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-    flyBG.P = 1e4
-    flyBG.D = 100
-    flyBG.CFrame = root.CFrame
-    flyBG.Parent = root
-    flyConn = RunService.RenderStepped:Connect(function()
-        if not flyEnabled then return end
-        local c = Player.Character
-        local r = c and c:FindFirstChild("HumanoidRootPart")
-        local h = c and c:FindFirstChildOfClass("Humanoid")
-        if not r or not h then return end
-        if not flyBV or not flyBV.Parent then
-            flyBV = Instance.new("BodyVelocity")
-            flyBV.Name = "BOBLOX_FLY"
-            flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-            flyBV.Velocity = Vector3.zero
-            flyBV.Parent = r
-        end
-        if not flyBG or not flyBG.Parent then
-            flyBG = Instance.new("BodyGyro")
-            flyBG.Name = "BOBLOX_FLY_GYRO"
-            flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-            flyBG.P = 1e4
-            flyBG.D = 100
-            flyBG.CFrame = r.CFrame
-            flyBG.Parent = r
-        end
-        local cam = workspace.CurrentCamera
-        local look = cam.CFrame.LookVector
-        local right = cam.CFrame.RightVector
-        local up = Vector3.new(0, 1, 0)
-        local moveDir = Vector3.zero
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= right end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-            or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
-        for _, input in ipairs(UserInputService:GetKeysPressed()) do
-            if input.UserInputType == Enum.UserInputType.Touch then
-                local delta = input.Delta
-                if delta.Y < -0.5 then moveDir += look end
-                if delta.Y > 0.5 then moveDir -= look end
-                if delta.X > 0.5 then moveDir += right end
-                if delta.X < -0.5 then moveDir -= right end
-            end
-        end
-        if moveDir.Magnitude > 0 then
-            moveDir = moveDir.Unit * FLY_SPEED
-        end
-        flyBV.Velocity = moveDir
-        flyBG.CFrame = CFrame.new(r.Position, r.Position + look)
-    end)
 end
 local function buildGUI()
     local parent = pickParent()
@@ -316,6 +142,7 @@ local stroke = Instance.new("UIStroke")
 stroke.Color = Color3.fromRGB(45, 255, 110)
 stroke.Thickness = 2
 stroke.Parent = win
+
 local titleBar = Instance.new("Frame")
 titleBar.Name = "TitleBar"
 titleBar.Size = UDim2.new(1, 0, 0, 42)
@@ -335,7 +162,6 @@ title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.ZIndex = 42
 title.Parent = titleBar
-
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.fromOffset(32, 32)
 closeBtn.Position = UDim2.new(1, -40, 0, 5)
@@ -363,6 +189,7 @@ footer.Font = Enum.Font.Gotham
 footer.Active = true
 footer.ZIndex = 42
 footer.Parent = win
+
 local draggingWindow, dragStart, startPos
 local function attachDrag(area)
     area.InputBegan:Connect(function(input)
@@ -391,7 +218,6 @@ UserInputService.InputEnded:Connect(function(input)
         draggingWindow = false
     end
 end)
-
 local viewport = Instance.new("Frame")
 viewport.Name = "Viewport"
 viewport.Size = UDim2.new(1, -26, 1, -72)
@@ -432,6 +258,7 @@ scrollThumb.Active = true
 scrollThumb.ZIndex = 45
 scrollThumb.Parent = scrollTrack
 corner(scrollThumb, 5)
+
 local currentY = 0
 local rowGap = 8
 
@@ -441,7 +268,6 @@ local function nextPosition(h)
     content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1))
     return y
 end
-
 local function makeLabel(text, color, size)
     local h = 28
     local y = nextPosition(h)
@@ -630,6 +456,177 @@ UserInputService.InputEnded:Connect(function(input)
         thumbDragging = false
     end
 end)
+local function removeESP(player)
+    if espObjects[player] then
+        espObjects[player]:Destroy()
+        espObjects[player] = nil
+    end
+end
+
+local function createESP(player)
+    if player == Player or not espEnabled then return end
+    local char = player.Character
+    if not char then return end
+    removeESP(player)
+    local hl = Instance.new("Highlight")
+    hl.Name = "BOBLOX_ESP"
+    hl.FillColor = Color3.fromRGB(45, 255, 110)
+    hl.FillTransparency = 0.6
+    hl.OutlineColor = Color3.fromRGB(45, 255, 110)
+    hl.OutlineTransparency = 0
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = char
+    hl.Parent = char
+    espObjects[player] = hl
+end
+
+local function refreshESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player then createESP(p) end
+    end
+end
+
+local function clearEspLines()
+    for _, line in pairs(espLines) do pcall(function() line:Remove() end) end
+    espLines = {}
+    if espLineConn then espLineConn:Disconnect() espLineConn = nil end
+end
+
+local function renderEspLines()
+    if not DrawingAPI then return end
+    local vp = Camera.ViewportSize
+    local center = Vector2.new(vp.X / 2, vp.Y)
+    local usedPlayers = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum and hum.Health > 0 then
+                usedPlayers[p] = true
+                local pos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local targetPos = Vector2.new(pos.X, pos.Y)
+                    local line = espLines[p]
+                    if not line then
+                        line = DrawingAPI.new("Line")
+                        line.Color = Color3.fromRGB(45, 255, 110)
+                        line.Thickness = 1.5
+                        line.Transparency = 1
+                        espLines[p] = line
+                    end
+                    line.From = center
+                    line.To = targetPos
+                    line.Visible = true
+                else
+                    local line = espLines[p]
+                    if line then line.Visible = false end
+                end
+            end
+        end
+    end
+    for p, line in pairs(espLines) do
+        if not usedPlayers[p] then
+            pcall(function() line:Remove() end)
+            espLines[p] = nil
+        end
+    end
+end
+
+local function clearEspBoxes()
+    for _, box in pairs(espBoxes) do pcall(function() box:Remove() end) end
+    espBoxes = {}
+    if espBoxConn then espBoxConn:Disconnect() espBoxConn = nil end
+end
+
+local function renderEspBoxes()
+    if not DrawingAPI then return end
+    local usedPlayers = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local root = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and root and hum and hum.Health > 0 then
+                usedPlayers[p] = true
+                local headPos, onScreen = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                local footPos = Camera:WorldToViewportPoint(root.Position + Vector3.new(0, -3, 0))
+                if onScreen then
+                    local topY = headPos.Y
+                    local bottomY = footPos.Y
+                    local h = math.abs(bottomY - topY)
+                    local w = h * 0.5
+                    local leftX = headPos.X - w / 2
+                    local rect = espBoxes[p]
+                    if not rect then
+                        rect = DrawingAPI.new("Square")
+                        rect.Color = Color3.fromRGB(45, 255, 110)
+                        rect.Thickness = 1.5
+                        rect.Filled = false
+                        espBoxes[p] = rect
+                    end
+                    rect.Position = Vector2.new(leftX, topY)
+                    rect.Size = Vector2.new(w, h)
+                    rect.Visible = true
+                else
+                    local rect = espBoxes[p]
+                    if rect then rect.Visible = false end
+                end
+            end
+        end
+    end
+    for p, rect in pairs(espBoxes) do
+        if not usedPlayers[p] then
+            pcall(function() rect:Remove() end)
+            espBoxes[p] = nil
+        end
+    end
+end
+
+local function clearEspDists()
+    for _, bb in pairs(espDists) do pcall(function() bb:Destroy() end) end
+    espDists = {}
+    if espDistConn then espDistConn:Disconnect() espDistConn = nil end
+end
+
+local function renderEspDists()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local head = p.Character:FindFirstChild("Head")
+            local hum  = p.Character:FindFirstChildOfClass("Humanoid")
+            if head and hum and hum.Health > 0 then
+                local bb = espDists[p]
+                if not bb then
+                    bb = Instance.new("BillboardGui")
+                    bb.Name = "BOBLOX_DIST"
+                    bb.Size = UDim2.fromOffset(120, 20)
+                    bb.StudsOffset = Vector3.new(0, 3, 0)
+                    bb.AlwaysOnTop = true
+                    bb.Adornee = head
+                    bb.Parent = gui
+                    local lbl = Instance.new("TextLabel")
+                    lbl.Size = UDim2.fromScale(1, 1)
+                    lbl.BackgroundTransparency = 1
+                    lbl.TextColor3 = Color3.fromRGB(45, 255, 110)
+                    lbl.TextStrokeTransparency = 0
+                    lbl.TextSize = 12
+                    lbl.Font = Enum.Font.GothamBold
+                    lbl.Parent = bb
+                    espDists[p] = bb
+                end
+                local lbl = bb:FindFirstChildOfClass("TextLabel")
+                if lbl then
+                    local root = getRoot()
+                    if root then
+                        local dist = (root.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                        lbl.Text = p.Name .. " | " .. math.floor(dist) .. "m"
+                    else
+                        lbl.Text = p.Name
+                    end
+                end
+            end
+        end
+    end
+end
 local function enableNoclip()
     if noclipConn then return end
     noclipConn = RunService.Heartbeat:Connect(function()
@@ -718,7 +715,121 @@ local function enableAntiAfk()
 end
 local function disableAntiAfk()
     if antiAfkConn then antiAfkConn:Disconnect() antiAfkConn = nil end
-en
+end
+espWindow = Instance.new("Frame")
+espWindow.Name = "ESPWindow"
+espWindow.Size = UDim2.fromOffset(240, 260)
+espWindow.Position = UDim2.new(0.5, -120, 0.5, -130)
+espWindow.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
+espWindow.Active = true
+espWindow.Visible = false
+espWindow.ZIndex = 60
+espWindow.Parent = gui
+corner(espWindow, 12)
+
+local eStroke = Instance.new("UIStroke")
+eStroke.Color = Color3.fromRGB(45, 255, 110)
+eStroke.Thickness = 2
+eStroke.Parent = espWindow
+
+local eTitle = Instance.new("TextLabel")
+eTitle.Size = UDim2.new(1, -40, 0, 40)
+eTitle.Position = UDim2.fromOffset(12, 0)
+eTitle.BackgroundTransparency = 1
+eTitle.Text = "ESP"
+eTitle.TextColor3 = Color3.fromRGB(45, 255, 110)
+eTitle.TextSize = 17
+eTitle.Font = Enum.Font.GothamBold
+eTitle.TextXAlignment = Enum.TextXAlignment.Left
+eTitle.ZIndex = 61
+eTitle.Parent = espWindow
+
+local eClose = Instance.new("TextButton")
+eClose.Size = UDim2.fromOffset(30, 30)
+eClose.Position = UDim2.new(1, -36, 0, 5)
+eClose.BackgroundColor3 = Color3.fromRGB(35, 20, 20)
+eClose.Text = "X"
+eClose.TextColor3 = Color3.fromRGB(255, 100, 100)
+eClose.TextSize = 14
+eClose.Font = Enum.Font.GothamBold
+eClose.Active = true
+eClose.ZIndex = 62
+eClose.Parent = espWindow
+corner(eClose, 6)
+eClose.MouseButton1Click:Connect(function() espWindow.Visible = false end)
+
+local function makeEspBtn(text, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 36)
+    b.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(45, 255, 110)
+    b.TextSize = 13
+    b.Font = Enum.Font.GothamBold
+    b.Active = true
+    b.ZIndex = 62
+    b.Parent = espWindow
+    corner(b, 6)
+    b.MouseButton1Click:Connect(function() callback(b) end)
+    return b
+end
+
+local espNormalBtn = makeEspBtn("ESP NORMAL: OFF", function(b)
+    espEnabled = not espEnabled
+    if espEnabled then refreshESP()
+    else for p in pairs(espObjects) do removeESP(p) end end
+    b.Text = "ESP NORMAL: " .. (espEnabled and "ON" or "OFF")
+end)
+espNormalBtn.Position = UDim2.fromOffset(10, 50)
+
+local espLineBtn = makeEspBtn("ESP LINHA: OFF", function(b)
+    espLineEnabled = not espLineEnabled
+    if espLineEnabled then
+        if not DrawingAPI then
+            espLineEnabled = false
+            b.Text = "ESP LINHA: SEM SUPORTE"
+            return
+        end
+        if not espLineConn then
+            espLineConn = RunService.RenderStepped:Connect(renderEspLines)
+        end
+    else
+        clearEspLines()
+    end
+    b.Text = "ESP LINHA: " .. (espLineEnabled and "ON" or "OFF")
+end)
+espLineBtn.Position = UDim2.fromOffset(10, 92)
+
+local espBoxBtn = makeEspBtn("ESP BOX: OFF", function(b)
+    espBoxEnabled = not espBoxEnabled
+    if espBoxEnabled then
+        if not DrawingAPI then
+            espBoxEnabled = false
+            b.Text = "ESP BOX: SEM SUPORTE"
+            return
+        end
+        if not espBoxConn then
+            espBoxConn = RunService.RenderStepped:Connect(renderEspBoxes)
+        end
+    else
+        clearEspBoxes()
+    end
+    b.Text = "ESP BOX: " .. (espBoxEnabled and "ON" or "OFF")
+end)
+espBoxBtn.Position = UDim2.fromOffset(10, 134)
+
+local espDistBtn = makeEspBtn("ESP DISTÂNCIA: OFF", function(b)
+    espDistEnabled = not espDistEnabled
+    if espDistEnabled then
+        if not espDistConn then
+            espDistConn = RunService.RenderStepped:Connect(renderEspDists)
+        end
+    else
+        clearEspDists()
+    end
+    b.Text = "ESP DISTÂNCIA: " .. (espDistEnabled and "ON" or "OFF")
+end)
+espDistBtn.Position = UDim2.fromOffset(10, 176)
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 
 local keyBox = Instance.new("TextBox")
@@ -744,6 +855,10 @@ local function buildMainPanel()
     makeLabel("ACESSO AUTORIZADO", Color3.fromRGB(45, 255, 110), 15)
     makeLabel("Jogador: " .. Player.Name, Color3.fromRGB(45, 255, 110), 13)
 
+    makeButton("ESP", function()
+        espWindow.Visible = true
+    end)
+
     makeSlider("VELOCIDADE:", 16, 200, currentSpeed, function(v)
         currentSpeed = v
         local h = getHumanoid()
@@ -754,29 +869,6 @@ local function buildMainPanel()
         currentJump = v
         local h = getHumanoid()
         if h then h.UseJumpPower = true h.JumpPower = v end
-    end)
-
-    makeButton("PULO MÚLTIPLO: OFF", function(b)
-        multiJumpEnabled = not multiJumpEnabled
-        if multiJumpEnabled then startMultiJump() else stopMultiJump() end
-        b.Text = "PULO MÚLTIPLO: " .. (multiJumpEnabled and "ON" or "OFF")
-    end)
-
-    makeSlider("FOV AIMBOT:", 20, 800, AIM_FOV, function(v) AIM_FOV = v end)
-    makeSlider("SUAVIZAÇÃO AIMBOT:", 1, 100, math.floor(AIM_SMOOTH * 100), function(v) AIM_SMOOTH = v / 100 end)
-
-    makeButton("AIMBOT: OFF", function(b)
-        aimbotEnabled = not aimbotEnabled
-        if aimbotEnabled then startAimbot() else stopAimbot() end
-        b.Text = "AIMBOT: " .. (aimbotEnabled and "ON" or "OFF")
-    end)
-
-    makeSlider("VELOCIDADE VOAR:", 20, 200, FLY_SPEED, function(v) FLY_SPEED = v end)
-
-    makeButton("VOAR: OFF", function(b)
-        flyEnabled = not flyEnabled
-        if flyEnabled then startFly() else stopFly() end
-        b.Text = "VOAR: " .. (flyEnabled and "ON" or "OFF")
     end)
 
     makeButton("NOCLIP: OFF", function(b)
@@ -840,58 +932,59 @@ local function buildMainPanel()
         b.Text = "RESET APLICADO"
     end)
 end
-local function verifyKey()
-    if authenticated then return end
-    if not requestFunction then
-        statusLabel.Text = "HTTP indisponível"
-        return
-    end
-    if keyBox.Text == "" then
-        statusLabel.Text = "Digite a Key"
-        return
-    end
-    statusLabel.Text = "Verificando..."
-    local ok, resp = pcall(function()
-        return requestFunction({
-            Url = API_URL,
-            Method = "POST",
-            Headers = {
-                ["Content-Type"] = "application/json",
-                ["apikey"] = PUBLIC_KEY,
-                ["Authorization"] = "Bearer " .. PUBLIC_KEY
-            },
-            Body = HttpService:JSONEncode({
-                action = "verify",
-                player_id = Player.Name,
-                key = keyBox.Text
+    local function verifyKey()
+        if authenticated then return end
+        if not requestFunction then
+            statusLabel.Text = "HTTP indisponível"
+            return
+        end
+        if keyBox.Text == "" then
+            statusLabel.Text = "Digite a Key"
+            return
+        end
+        statusLabel.Text = "Verificando..."
+        local ok, resp = pcall(function()
+            return requestFunction({
+                Url = API_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json",
+                    ["apikey"] = PUBLIC_KEY,
+                    ["Authorization"] = "Bearer " .. PUBLIC_KEY
+                },
+                Body = HttpService:JSONEncode({
+                    action = "verify",
+                    player_id = Player.Name,
+                    key = keyBox.Text
+                })
             })
-        })
-    end)
-    if not ok or not resp or not resp.Body then
-        statusLabel.Text = "Erro de conexão"
-        return
+        end)
+        if not ok or not resp or not resp.Body then
+            statusLabel.Text = "Erro de conexão"
+            return
+        end
+        local decoded, result = pcall(function()
+            return HttpService:JSONDecode(resp.Body)
+        end)
+        if not decoded or type(result) ~= "table" then
+            statusLabel.Text = "Resposta inválida"
+            return
+        end
+        if result.valid == true then
+            authenticated = true
+            statusLabel:Destroy()
+            keyBox:Destroy()
+            verifyBtn:Destroy()
+            getBtn:Destroy()
+            currentY = 0
+            content.Size = UDim2.new(1, 0, 0, 1)
+            buildMainPanel()
+            clampScroll()
+        else
+            statusLabel.Text = result.message or "Key inválida"
+        end
     end
-    local decoded, result = pcall(function()
-        return HttpService:JSONDecode(resp.Body)
-    end)
-    if not decoded or type(result) ~= "table" then
-        statusLabel.Text = "Resposta inválida"
-        return
-    end
-    if result.valid == true then
-        authenticated = true
-        statusLabel:Destroy()
-        keyBox:Destroy()
-        verifyBtn:Destroy()
-        getBtn:Destroy()
-        currentY = 0
-        content.Size = UDim2.new(1, 0, 0, 1)
-        buildMainPanel()
-        clampScroll()
-    else
-        statusLabel.Text = result.message or "Key inválida"
-    end
-end
+
     verifyBtn = makeButton("VERIFICAR KEY", nil)
     getBtn = makeButton("GET KEY", nil)
     verifyBtn.MouseButton1Click:Connect(verifyKey)
@@ -914,4 +1007,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.2 Universal com ESP carregado | Desenvolvedor Tom")
