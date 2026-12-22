@@ -23,6 +23,7 @@ local autoRespawnEnabled = false
 local antiAfkEnabled = false
 local multiJumpEnabled = false
 local aimbotEnabled = false
+local flyEnabled = false
 
 local noclipConn = nil
 local invisConn = nil
@@ -31,6 +32,9 @@ local autoRespawnConn = nil
 local antiAfkConn = nil
 local multiJumpConn = nil
 local aimbotConn = nil
+local flyConn = nil
+local flyBV = nil
+local flyBG = nil
 
 local savedCFrame = nil
 local currentSpeed = 16
@@ -39,6 +43,7 @@ local multiJumpCount = 0
 local MAX_MULTI_JUMPS = 100
 local AIM_FOV = 150
 local AIM_SMOOTH = 0.15
+local FLY_SPEED = 55
 
 local originalTransparency = {}
 local gui, orb, win
@@ -143,6 +148,96 @@ local function stopAimbot()
         aimbotConn:Disconnect()
         aimbotConn = nil
     end
+end
+
+local function stopFly()
+    if flyConn then flyConn:Disconnect() flyConn = nil end
+    if flyBV then pcall(function() flyBV:Destroy() end) flyBV = nil end
+    if flyBG then pcall(function() flyBG:Destroy() end) flyBG = nil end
+    local h = getHumanoid()
+    if h then
+        pcall(function()
+            h.PlatformStand = false
+            if h.Parent then
+                local root = h.Parent:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local old = root:FindFirstChild("BOBLOX_FLY")
+                    if old then old:Destroy() end
+                    local oldG = root:FindFirstChild("BOBLOX_FLY_GYRO")
+                    if oldG then oldG:Destroy() end
+                end
+            end
+        end)
+    end
+end
+
+local function startFly()
+    local char = Player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    stopFly()
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.Name = "BOBLOX_FLY"
+    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    flyBV.Velocity = Vector3.zero
+    flyBV.Parent = root
+    flyBG = Instance.new("BodyGyro")
+    flyBG.Name = "BOBLOX_FLY_GYRO"
+    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    flyBG.P = 1e4
+    flyBG.D = 100
+    flyBG.CFrame = root.CFrame
+    flyBG.Parent = root
+    flyConn = RunService.RenderStepped:Connect(function()
+        if not flyEnabled then return end
+        local c = Player.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if not r or not h then return end
+        if not flyBV or not flyBV.Parent then
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.Name = "BOBLOX_FLY"
+            flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            flyBV.Velocity = Vector3.zero
+            flyBV.Parent = r
+        end
+        if not flyBG or not flyBG.Parent then
+            flyBG = Instance.new("BodyGyro")
+            flyBG.Name = "BOBLOX_FLY_GYRO"
+            flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+            flyBG.P = 1e4
+            flyBG.D = 100
+            flyBG.CFrame = r.CFrame
+            flyBG.Parent = r
+        end
+        local cam = workspace.CurrentCamera
+        local look = cam.CFrame.LookVector
+        local right = cam.CFrame.RightVector
+        local up = Vector3.new(0, 1, 0)
+        local moveDir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+            or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
+        for _, input in ipairs(UserInputService:GetKeysPressed()) do
+            if input.UserInputType == Enum.UserInputType.Touch then
+                local delta = input.Delta
+                if delta.Y < -0.5 then moveDir += look end
+                if delta.Y > 0.5 then moveDir -= look end
+                if delta.X > 0.5 then moveDir += right end
+                if delta.X < -0.5 then moveDir -= right end
+            end
+        end
+        if moveDir.Magnitude > 0 then
+            moveDir = moveDir.Unit * FLY_SPEED
+        end
+        flyBV.Velocity = moveDir
+        flyBG.CFrame = CFrame.new(r.Position, r.Position + look)
+    end)
 end
 local function buildGUI()
     local parent = pickParent()
@@ -454,6 +549,25 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
         l.Text = labelText .. " " .. tostring(v)
         if onChange then onChange(v) end
     end
+    local dragging = false
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+            apply(minVal + (maxVal - minVal) * t)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+        local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+        apply(minVal + (maxVal - minVal) * t)
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
     minusBtn.MouseButton1Click:Connect(function() apply(cur - 2) end)
     plusBtn.MouseButton1Click:Connect(function() apply(cur + 2) end)
     apply(startVal)
@@ -604,7 +718,7 @@ local function enableAntiAfk()
 end
 local function disableAntiAfk()
     if antiAfkConn then antiAfkConn:Disconnect() antiAfkConn = nil end
-end
+en
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 
 local keyBox = Instance.new("TextBox")
@@ -655,6 +769,14 @@ local function buildMainPanel()
         aimbotEnabled = not aimbotEnabled
         if aimbotEnabled then startAimbot() else stopAimbot() end
         b.Text = "AIMBOT: " .. (aimbotEnabled and "ON" or "OFF")
+    end)
+
+    makeSlider("VELOCIDADE VOAR:", 20, 200, FLY_SPEED, function(v) FLY_SPEED = v end)
+
+    makeButton("VOAR: OFF", function(b)
+        flyEnabled = not flyEnabled
+        if flyEnabled then startFly() else stopFly() end
+        b.Text = "VOAR: " .. (flyEnabled and "ON" or "OFF")
     end)
 
     makeButton("NOCLIP: OFF", function(b)
