@@ -1,4 +1,4 @@
--- BOBLOX | v2.3
+-- BOBLOX | v2.4
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
@@ -69,6 +69,7 @@ local function buildGUI()
     end
 
     orb = Instance.new("TextButton")
+    orb.Name = "BOBLOX_ORB"
     orb.Size = UDim2.fromOffset(55, 55)
     orb.Position = UDim2.new(0, 20, 0.4, 0)
     orb.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
@@ -81,6 +82,11 @@ local function buildGUI()
     orb.ZIndex = 50
     orb.Parent = gui
     corner(orb, 10)
+
+    local orbStroke = Instance.new("UIStroke")
+    orbStroke.Color = Color3.fromRGB(45, 255, 110)
+    orbStroke.Thickness = 2
+    orbStroke.Parent = orb
 local orbDragging, orbDragStart, orbStartPos
 orb.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -107,6 +113,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 win = Instance.new("Frame")
+win.Name = "BOBLOX_WIN"
 win.Size = UDim2.fromOffset(300, 400)
 win.Position = UDim2.new(0.5, -150, 0.5, -200)
 win.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
@@ -115,7 +122,13 @@ win.ClipsDescendants = true
 win.ZIndex = 40
 win.Parent = gui
 corner(win, 12)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(45, 255, 110)
+stroke.Thickness = 2
+stroke.Parent = win
 local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
 titleBar.Size = UDim2.new(1, 0, 0, 42)
 titleBar.BackgroundTransparency = 1
 titleBar.Active = true
@@ -126,7 +139,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -45, 1, 0)
 title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "BOBLOX | v2.3"
+title.Text = "BOBLOX | v2.4"
 title.TextColor3 = Color3.fromRGB(45, 255, 110)
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -150,6 +163,7 @@ closeBtn.MouseButton1Click:Connect(function() win.Visible = false end)
 orb.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
 
 local footer = Instance.new("TextLabel")
+footer.Name = "Footer"
 footer.Size = UDim2.new(1, 0, 0, 20)
 footer.Position = UDim2.new(0, 0, 1, -22)
 footer.BackgroundTransparency = 1
@@ -189,53 +203,86 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
-local content = Instance.new("ScrollingFrame")
-content.Size = UDim2.new(1, -20, 1, -72)
-content.Position = UDim2.fromOffset(10, 46)
-content.BackgroundTransparency = 1
-content.BorderSizePixel = 0
-content.CanvasSize = UDim2.new(0, 0, 0, 0)
-content.AutomaticCanvasSize = Enum.AutomaticSize.Y
-content.ScrollBarThickness = 6
-content.ScrollBarImageColor3 = Color3.fromRGB(45, 255, 110)
-content.ScrollingDirection = Enum.ScrollingDirection.Y
-content.Active = true
-content.ZIndex = 41
-content.Parent = win
+local viewport = Instance.new("Frame")
+viewport.Name = "Viewport"
+viewport.Size = UDim2.new(1, -26, 1, -72)
+viewport.Position = UDim2.fromOffset(10, 46)
+viewport.BackgroundTransparency = 1
+viewport.ClipsDescendants = true
+viewport.Active = true
+viewport.ZIndex = 41
+viewport.Parent = win
 
-local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 8)
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-listLayout.Parent = content
-local orderCounter = 0
-local function nextOrder()
-    orderCounter = orderCounter + 1
-    return orderCounter
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Size = UDim2.new(1, 0, 0, 0)
+content.Position = UDim2.new(0, 0, 0, 0)
+content.BackgroundTransparency = 1
+content.ZIndex = 41
+content.Parent = viewport
+
+local scrollTrack = Instance.new("Frame")
+scrollTrack.Name = "ScrollTrack"
+scrollTrack.Size = UDim2.new(0, 10, 1, 0)
+scrollTrack.Position = UDim2.new(1, -12, 0, 0)
+scrollTrack.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
+scrollTrack.BorderSizePixel = 0
+scrollTrack.Active = true
+scrollTrack.ZIndex = 44
+scrollTrack.Parent = win
+corner(scrollTrack, 5)
+
+local scrollThumb = Instance.new("TextButton")
+scrollThumb.Name = "ScrollThumb"
+scrollThumb.Size = UDim2.new(1, 0, 0, 40)
+scrollThumb.Position = UDim2.new(0, 0, 0, 0)
+scrollThumb.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
+scrollThumb.Text = ""
+scrollThumb.AutoButtonColor = false
+scrollThumb.Active = true
+scrollThumb.ZIndex = 45
+scrollThumb.Parent = scrollTrack
+corner(scrollThumb, 5)
+local currentY = 0
+local rowGap = 8
+
+local function nextPosition(h)
+    local y = currentY
+    currentY = currentY + h + rowGap
+    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1))
+    return y
 end
 
 local function makeLabel(text, color, size)
+    local h = 28
+    local y = nextPosition(h)
     local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, 0, 0, 28)
+    l.Size = UDim2.new(1, 0, 0, h)
+    l.Position = UDim2.fromOffset(0, y)
     l.BackgroundTransparency = 1
     l.Text = text
     l.TextColor3 = color or Color3.fromRGB(45, 255, 110)
     l.TextSize = size or 14
     l.Font = Enum.Font.Gotham
-    l.LayoutOrder = nextOrder()
+    l.ZIndex = 41
     l.Parent = content
     return l
 end
 
 local function makeButton(text, callback)
+    local h = 42
+    local y = nextPosition(h)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 42)
+    b.Size = UDim2.new(1, 0, 0, h)
+    b.Position = UDim2.fromOffset(0, y)
     b.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
     b.Text = text
     b.TextColor3 = Color3.fromRGB(45, 255, 110)
     b.TextSize = 14
     b.Font = Enum.Font.GothamBold
     b.Active = true
-    b.LayoutOrder = nextOrder()
+    b.AutoButtonColor = true
+    b.ZIndex = 41
     b.Parent = content
     corner(b, 8)
     if callback then
@@ -245,10 +292,13 @@ local function makeButton(text, callback)
 end
 
 local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
+    local h = 64
+    local y = nextPosition(h)
     local c = Instance.new("Frame")
-    c.Size = UDim2.new(1, 0, 0, 64)
+    c.Size = UDim2.new(1, 0, 0, h)
+    c.Position = UDim2.fromOffset(0, y)
     c.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
-    c.LayoutOrder = nextOrder()
+    c.ZIndex = 41
     c.Parent = content
     corner(c, 8)
     local l = Instance.new("TextLabel")
@@ -260,30 +310,112 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
     l.TextSize = 13
     l.Font = Enum.Font.GothamBold
     l.TextXAlignment = Enum.TextXAlignment.Left
+    l.ZIndex = 42
     l.Parent = c
     local track = Instance.new("Frame")
     track.Size = UDim2.new(1, -16, 0, 14)
     track.Position = UDim2.new(0, 8, 0, 36)
     track.BackgroundColor3 = Color3.fromRGB(35, 45, 40)
     track.Active = true
+    track.ZIndex = 42
     track.Parent = c
     corner(track, 7)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(0, 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(45, 255, 110)
+    fill.Active = false
+    fill.ZIndex = 43
+    fill.Parent = track
+    corner(fill, 7)
     local cur = startVal
     local function apply(v)
         v = math.clamp(math.floor(v + 0.5), minVal, maxVal)
         cur = v
+        local t = (v - minVal) / (maxVal - minVal)
+        fill.Size = UDim2.new(t, 0, 1, 0)
         l.Text = labelText .. " " .. tostring(v)
         if onChange then onChange(v) end
     end
+    local dragging = false
     track.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
             local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
             apply(minVal + (maxVal - minVal) * t)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+        local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+        apply(minVal + (maxVal - minVal) * t)
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
         end
     end)
     apply(startVal)
     return c
 end
+
+local scrollY = 0
+local function clampScroll()
+    local contentH = content.AbsoluteSize.Y
+    local viewH = viewport.AbsoluteSize.Y
+    local minY = math.min(0, viewH - contentH)
+    scrollY = math.clamp(scrollY, minY, 0)
+    content.Position = UDim2.new(0, 0, 0, scrollY)
+    local barH = math.clamp(viewH * (viewH / math.max(contentH, 1)), 24, viewH)
+    local barY = 0
+    if minY < 0 then barY = (viewH - barH) * (scrollY / minY) end
+    scrollThumb.Size = UDim2.new(1, 0, 0, barH)
+    scrollThumb.Position = UDim2.new(0, 0, 0, barY)
+end
+
+local scrollingTouch, scrollStartY, scrollStartOffset
+viewport.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        scrollingTouch = true
+        scrollStartY = input.Position.Y
+        scrollStartOffset = scrollY
+    end
+end)
+
+local thumbDragging, thumbStartY, thumbStartScroll
+scrollThumb.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        thumbDragging = true
+        thumbStartY = input.Position.Y
+        thumbStartScroll = scrollY
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+    if thumbDragging then
+        local viewH = viewport.AbsoluteSize.Y
+        local contentH = content.AbsoluteSize.Y
+        local minY = math.min(0, viewH - contentH)
+        if minY >= 0 then return end
+        local totalTravel = viewH - scrollThumb.AbsoluteSize.Y
+        if totalTravel <= 0 then return end
+        local dy = input.Position.Y - thumbStartY
+        scrollY = thumbStartScroll + (dy / totalTravel) * minY
+        clampScroll()
+    elseif scrollingTouch then
+        local deltaY = input.Position.Y - scrollStartY
+        scrollY = scrollStartOffset + deltaY
+        clampScroll()
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        scrollingTouch = false
+        thumbDragging = false
+    end
+end)
 local function enableNoclip()
     if noclipConn then return end
     noclipConn = RunService.Heartbeat:Connect(function()
@@ -357,7 +489,9 @@ end
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 
 local keyBox = Instance.new("TextBox")
+local ky = nextPosition(38)
 keyBox.Size = UDim2.new(1, 0, 0, 38)
+keyBox.Position = UDim2.fromOffset(0, ky)
 keyBox.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
 keyBox.PlaceholderText = "Digite sua Key"
 keyBox.Text = ""
@@ -366,7 +500,7 @@ keyBox.PlaceholderColor3 = Color3.fromRGB(120, 140, 125)
 keyBox.ClearTextOnFocus = false
 keyBox.TextSize = 14
 keyBox.Font = Enum.Font.Gotham
-keyBox.LayoutOrder = nextOrder()
+keyBox.ZIndex = 41
 keyBox.Parent = content
 corner(keyBox, 8)
 
@@ -485,7 +619,10 @@ local function verifyKey()
         keyBox:Destroy()
         verifyBtn:Destroy()
         getBtn:Destroy()
+        currentY = 0
+        content.Size = UDim2.new(1, 0, 0, 1)
         buildMainPanel()
+        clampScroll()
     else
         statusLabel.Text = result.message or "Key inválida"
     end
@@ -499,6 +636,7 @@ end
         end)
         statusLabel.Text = "Link da Key copiado"
     end)
+    clampScroll()
 end
 buildGUI()
 
@@ -511,4 +649,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.3 Universal carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.4 Universal carregado | Desenvolvedor Tom")
