@@ -16,40 +16,20 @@ local requestFunction = request or http_request
 local DrawingAPI = Drawing
 
 local authenticated = false
-local espEnabled = false
-local espLineEnabled = false
 local noclipEnabled = false
-local flyEnabled = false
-local multiJumpEnabled = false
 local invisEnabled = false
 local godModeEnabled = false
 local autoRespawnEnabled = false
 local antiAfkEnabled = false
-local aimbotEnabled = false
-local espObjects = {}
-local espLines = {}
-local espLineConn = nil
+
 local noclipConn = nil
-local flyConn = nil
-local flyBV = nil
-local flyBG = nil
-local originalCollides = {}
-local otherPlayersCollide = {}
-local originalTransparency = {}
 local invisConn = nil
 local godConn = nil
 local autoRespawnConn = nil
 local antiAfkConn = nil
-local aimbotConn = nil
-local multiJumpConn = nil
 local savedCFrame = nil
-local FLY_SPEED = 55
-local AIM_FOV = 150
-local AIM_SMOOTH = 0.15
 local currentSpeed = 16
 local currentJump = 50
-local multiJumpCount = 0
-local MAX_MULTI_JUMPS = 5
 local gui, orb, win
 local function pickParent()
     if gethui then
@@ -168,6 +148,7 @@ closeBtn.Parent = titleBar
 corner(closeBtn, 6)
 closeBtn.MouseButton1Click:Connect(function() win.Visible = false end)
 orb.MouseButton1Click:Connect(function() win.Visible = not win.Visible end)
+
 local footer = Instance.new("TextLabel")
 footer.Size = UDim2.new(1, 0, 0, 20)
 footer.Position = UDim2.new(0, 0, 1, -22)
@@ -179,7 +160,6 @@ footer.Font = Enum.Font.Gotham
 footer.Active = true
 footer.ZIndex = 42
 footer.Parent = win
-
 local draggingWindow, dragStart, startPos
 local function attachDrag(area)
     area.InputBegan:Connect(function(input)
@@ -208,6 +188,7 @@ UserInputService.InputEnded:Connect(function(input)
         draggingWindow = false
     end
 end)
+
 local viewport = Instance.new("Frame")
 viewport.Size = UDim2.new(1, -26, 1, -72)
 viewport.Position = UDim2.fromOffset(10, 46)
@@ -228,7 +209,6 @@ local function nextPosition(h)
     content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1))
     return y
 end
-
 local function makeLabel(text, color, size)
     local y = nextPosition(28)
     local l = Instance.new("TextLabel")
@@ -261,6 +241,7 @@ local function makeButton(text, callback)
     end
     return b
 end
+
 local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
     local y = nextPosition(64)
     local c = Instance.new("Frame")
@@ -299,22 +280,9 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
             apply(minVal + (maxVal - minVal) * t)
         end
     end)
-    UserInputService.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
-            if track and track.Parent then
-                local dragging = false
-                if input.UserInputType == Enum.UserInputType.Touch then dragging = true end
-                if dragging then
-                    local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-                    apply(minVal + (maxVal - minVal) * t)
-                end
-            end
-        end
-    end)
     apply(startVal)
     return c
 end
-
 local function enableNoclip()
     if noclipConn then return end
     noclipConn = RunService.Heartbeat:Connect(function()
@@ -328,7 +296,11 @@ end
 local function disableNoclip()
     if noclipConn then noclipConn:Disconnect() noclipConn = nil end
     local c = Player.Character
-    if c then for _, p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = true end end end
+    if c then
+        for _, p in ipairs(c:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide = true end
+        end
+    end
 end
 
 local function enableInvis()
@@ -381,7 +353,29 @@ end
 local function disableAntiAfk()
     if antiAfkConn then antiAfkConn:Disconnect() antiAfkConn = nil end
 end
-    makeLabel("BOBLOX | v2.2 — Universal", Color3.fromRGB(45, 255, 110), 15)
+local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
+
+local keyBox = Instance.new("TextBox")
+local ky = nextPosition(38)
+keyBox.Size = UDim2.new(1, 0, 0, 38)
+keyBox.Position = UDim2.fromOffset(0, ky)
+keyBox.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
+keyBox.PlaceholderText = "Digite sua Key"
+keyBox.Text = ""
+keyBox.TextColor3 = Color3.new(1, 1, 1)
+keyBox.PlaceholderColor3 = Color3.fromRGB(120, 140, 125)
+keyBox.ClearTextOnFocus = false
+keyBox.TextSize = 14
+keyBox.Font = Enum.Font.Gotham
+keyBox.Parent = content
+corner(keyBox, 8)
+
+local verifyBtn
+local getBtn
+
+local function buildMainPanel()
+    makeLabel("ACESSO AUTORIZADO", Color3.fromRGB(45, 255, 110), 15)
+    makeLabel("Jogador: " .. Player.Name, Color3.fromRGB(45, 255, 110), 13)
 
     makeSlider("VELOCIDADE:", 16, 200, currentSpeed, function(v)
         currentSpeed = v
@@ -394,10 +388,6 @@ end
         local h = getHumanoid()
         if h then h.UseJumpPower = true h.JumpPower = v end
     end)
-
-    makeSlider("VELOCIDADE VOAR:", 20, 200, FLY_SPEED, function(v) FLY_SPEED = v end)
-    makeSlider("FOV AIMBOT:", 20, 800, AIM_FOV, function(v) AIM_FOV = v end)
-    makeSlider("SUAVIZAÇÃO AIMBOT:", 1, 100, math.floor(AIM_SMOOTH * 100), function(v) AIM_SMOOTH = v / 100 end)
 
     makeButton("NOCLIP: OFF", function(b)
         noclipEnabled = not noclipEnabled
@@ -451,7 +441,66 @@ end
         b.Text = "RESET APLICADO ✓"
     end)
 end
+local function verifyKey()
+    if authenticated then return end
+    if not requestFunction then
+        statusLabel.Text = "HTTP indisponível"
+        return
+    end
+    if keyBox.Text == "" then
+        statusLabel.Text = "Digite a Key"
+        return
+    end
+    statusLabel.Text = "Verificando..."
+    local ok, resp = pcall(function()
+        return requestFunction({
+            Url = API_URL,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+                ["apikey"] = PUBLIC_KEY,
+                ["Authorization"] = "Bearer " .. PUBLIC_KEY
+            },
+            Body = HttpService:JSONEncode({
+                action = "verify",
+                player_id = Player.Name,
+                key = keyBox.Text
+            })
+        })
+    end)
+    if not ok or not resp or not resp.Body then
+        statusLabel.Text = "Erro de conexão"
+        return
+    end
+    local decoded, result = pcall(function()
+        return HttpService:JSONDecode(resp.Body)
+    end)
+    if not decoded or type(result) ~= "table" then
+        statusLabel.Text = "Resposta inválida"
+        return
+    end
+    if result.valid == true then
+        authenticated = true
+        statusLabel:Destroy()
+        keyBox:Destroy()
+        verifyBtn:Destroy()
+        getBtn:Destroy()
+        currentY = 0
+        content.Size = UDim2.new(1, 0, 0, 1)
+        buildMainPanel()
+    else
+        statusLabel.Text = result.message or "Key inválida"
+    end
+end
+    verifyBtn = makeButton("VERIFICAR KEY", verifyKey)
 
+    getBtn = makeButton("GET KEY", function(b)
+        pcall(function()
+            if setclipboard then setclipboard(SITE_URL) end
+        end)
+        statusLabel.Text = "Link da Key copiado"
+    end)
+end
 buildGUI()
 
 task.spawn(function()
