@@ -50,7 +50,7 @@ local savedCFrame = nil
 local currentSpeed = 16
 local currentJump = 50
 local originalTransparency = {}
-local gui, orb, win, espWindow
+local gui, orb, win, espWindow, tpWindow
 local function pickParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -137,6 +137,7 @@ local function startFly()
         local right = cam.CFrame.RightVector
         local up = Vector3.new(0, 1, 0)
         local moveDir = Vector3.zero
+
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
         if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
@@ -144,6 +145,12 @@ local function startFly()
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
         if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
             or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
+
+        local hd = h.MoveDirection
+        if hd and hd.Magnitude > 0.1 then
+            moveDir += hd
+        end
+
         for _, input in ipairs(UserInputService:GetKeysPressed()) do
             if input.UserInputType == Enum.UserInputType.Touch then
                 local delta = input.Delta
@@ -153,6 +160,7 @@ local function startFly()
                 if delta.X < -0.5 then moveDir -= right end
             end
         end
+
         if moveDir.Magnitude > 0 then
             moveDir = moveDir.Unit * FLY_SPEED
         end
@@ -942,6 +950,100 @@ local espDistBtn = makeEspBtn("ESP DISTÂNCIA: OFF", function(b)
     b.Text = "ESP DISTÂNCIA: " .. (espDistEnabled and "ON" or "OFF")
 end)
 espDistBtn.Position = UDim2.fromOffset(10, 176)
+
+-- Janela Teleport Player
+tpWindow = Instance.new("Frame")
+tpWindow.Name = "TeleportWindow"
+tpWindow.Size = UDim2.fromOffset(260, 380)
+tpWindow.Position = UDim2.new(0.5, -130, 0.5, -190)
+tpWindow.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
+tpWindow.Active = true
+tpWindow.Visible = false
+tpWindow.ZIndex = 60
+tpWindow.Parent = gui
+corner(tpWindow, 12)
+
+local tpStroke = Instance.new("UIStroke")
+tpStroke.Color = Color3.fromRGB(45, 255, 110)
+tpStroke.Thickness = 2
+tpStroke.Parent = tpWindow
+
+local tpTitle = Instance.new("TextLabel")
+tpTitle.Size = UDim2.new(1, -40, 0, 40)
+tpTitle.Position = UDim2.fromOffset(12, 0)
+tpTitle.BackgroundTransparency = 1
+tpTitle.Text = "TELEPORTAR ATÉ JOGADOR"
+tpTitle.TextColor3 = Color3.fromRGB(45, 255, 110)
+tpTitle.TextSize = 14
+tpTitle.Font = Enum.Font.GothamBold
+tpTitle.TextXAlignment = Enum.TextXAlignment.Left
+tpTitle.ZIndex = 61
+tpTitle.Parent = tpWindow
+
+local tpClose = Instance.new("TextButton")
+tpClose.Size = UDim2.fromOffset(30, 30)
+tpClose.Position = UDim2.new(1, -36, 0, 5)
+tpClose.BackgroundColor3 = Color3.fromRGB(35, 20, 20)
+tpClose.Text = "X"
+tpClose.TextColor3 = Color3.fromRGB(255, 100, 100)
+tpClose.TextSize = 14
+tpClose.Font = Enum.Font.GothamBold
+tpClose.Active = true
+tpClose.ZIndex = 62
+tpClose.Parent = tpWindow
+corner(tpClose, 6)
+tpClose.MouseButton1Click:Connect(function() tpWindow.Visible = false end)
+
+local tpScroll = Instance.new("ScrollingFrame")
+tpScroll.Size = UDim2.new(1, -20, 1, -50)
+tpScroll.Position = UDim2.fromOffset(10, 42)
+tpScroll.BackgroundTransparency = 1
+tpScroll.BorderSizePixel = 0
+tpScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+tpScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+tpScroll.ScrollBarThickness = 6
+tpScroll.ScrollBarImageColor3 = Color3.fromRGB(45, 255, 110)
+tpScroll.ZIndex = 61
+tpScroll.Parent = tpWindow
+
+local tpList = Instance.new("UIListLayout")
+tpList.Padding = UDim.new(0, 4)
+tpList.Parent = tpScroll
+
+local function refreshTpList()
+    for _, child in ipairs(tpScroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player then
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1, 0, 0, 36)
+            btn.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
+            btn.Text = p.Name
+            btn.TextColor3 = Color3.fromRGB(45, 255, 110)
+            btn.TextSize = 13
+            btn.Font = Enum.Font.GothamBold
+            btn.Active = true
+            btn.ZIndex = 62
+            btn.Parent = tpScroll
+            corner(btn, 6)
+            btn.MouseButton1Click:Connect(function()
+                local char = Player.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if root and p.Character then
+                    local alvoRoot = p.Character:FindFirstChild("HumanoidRootPart")
+                    if alvoRoot then
+                        char:PivotTo(CFrame.new(alvoRoot.Position + Vector3.new(0, 3, 0)))
+                        tpWindow.Visible = false
+                    end
+                end
+            end)
+        end
+    end
+end
+refreshTpList()
+Players.PlayerAdded:Connect(function() task.wait(0.2) refreshTpList() end)
+Players.PlayerRemoving:Connect(function() task.wait(0.2) refreshTpList() end)
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 
 local keyBox = Instance.new("TextBox")
@@ -1044,35 +1146,9 @@ local function buildMainPanel()
         end
     end)
 
-    makeLabel("TELEPORTAR ATÉ JOGADOR:", Color3.fromRGB(200, 200, 120), 12)
-
-    local playerBox = Instance.new("TextBox")
-    local py = nextPosition(38)
-    playerBox.Size = UDim2.new(1, 0, 0, 38)
-    playerBox.Position = UDim2.fromOffset(0, py)
-    playerBox.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
-    playerBox.PlaceholderText = "Nome do jogador"
-    playerBox.Text = ""
-    playerBox.TextColor3 = Color3.new(1, 1, 1)
-    playerBox.PlaceholderColor3 = Color3.fromRGB(120, 140, 125)
-    playerBox.ClearTextOnFocus = false
-    playerBox.TextSize = 14
-    playerBox.Font = Enum.Font.Gotham
-    playerBox.ZIndex = 41
-    playerBox.Parent = content
-    corner(playerBox, 8)
-
-    makeButton("TELEPORTAR ATÉ", function(b)
-        local nome = playerBox.Text
-        if nome == "" then
-            b.Text = "DIGITE UM NOME"
-            return
-        end
-        if teleportToPlayer(nome) then
-            b.Text = "TP ✓"
-        else
-            b.Text = "JOGADOR NÃO ENCONTRADO"
-        end
+    makeButton("TELEPORTAR ATÉ JOGADOR", function()
+        refreshTpList()
+        tpWindow.Visible = true
     end)
 
     makeButton("RESET", function(b)
