@@ -950,7 +950,6 @@ end
                 Headers = {
                     ["Content-Type"] = "application/json",
                     ["apikey"] = PUBLIC_KEY,
-                    ["Authorization"] = "Bearer " .. PUBLIC_KEY
                 },
                 Body = HttpService:JSONEncode({
                     action = "verify",
