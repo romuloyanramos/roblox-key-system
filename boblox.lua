@@ -21,6 +21,7 @@ local invisEnabled = false
 local godModeEnabled = false
 local autoRespawnEnabled = false
 local antiAfkEnabled = false
+local flyEnabled = false
 
 local espEnabled = false
 local espLineEnabled = false
@@ -32,6 +33,10 @@ local invisConn = nil
 local godConn = nil
 local autoRespawnConn = nil
 local antiAfkConn = nil
+local flyConn = nil
+local flyBV = nil
+local flyBG = nil
+local FLY_SPEED = 55
 
 local espObjects = {}
 local espLines = {}
@@ -64,6 +69,108 @@ end
 local function getRoot()
     local c = Player.Character
     return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function stopFly()
+    if flyConn then flyConn:Disconnect() flyConn = nil end
+    if flyBV then pcall(function() flyBV:Destroy() end) flyBV = nil end
+    if flyBG then pcall(function() flyBG:Destroy() end) flyBG = nil end
+    local h = getHumanoid()
+    if h then
+        pcall(function()
+            h.PlatformStand = false
+            if h.Parent then
+                local root = h.Parent:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local old = root:FindFirstChild("BOBLOX_FLY")
+                    if old then old:Destroy() end
+                    local oldG = root:FindFirstChild("BOBLOX_FLY_GYRO")
+                    if oldG then oldG:Destroy() end
+                end
+            end
+        end)
+    end
+end
+
+local function startFly()
+    local char = Player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    stopFly()
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.Name = "BOBLOX_FLY"
+    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    flyBV.Velocity = Vector3.zero
+    flyBV.Parent = root
+    flyBG = Instance.new("BodyGyro")
+    flyBG.Name = "BOBLOX_FLY_GYRO"
+    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    flyBG.P = 1e4
+    flyBG.D = 100
+    flyBG.CFrame = root.CFrame
+    flyBG.Parent = root
+    flyConn = RunService.RenderStepped:Connect(function()
+        if not flyEnabled then return end
+        local c = Player.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if not r or not h then return end
+        if not flyBV or not flyBV.Parent then
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.Name = "BOBLOX_FLY"
+            flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+            flyBV.Velocity = Vector3.zero
+            flyBV.Parent = r
+        end
+        if not flyBG or not flyBG.Parent then
+            flyBG = Instance.new("BodyGyro")
+            flyBG.Name = "BOBLOX_FLY_GYRO"
+            flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+            flyBG.P = 1e4
+            flyBG.D = 100
+            flyBG.CFrame = r.CFrame
+            flyBG.Parent = r
+        end
+        local cam = workspace.CurrentCamera
+        local look = cam.CFrame.LookVector
+        local right = cam.CFrame.RightVector
+        local up = Vector3.new(0, 1, 0)
+        local moveDir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= right end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+            or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
+        for _, input in ipairs(UserInputService:GetKeysPressed()) do
+            if input.UserInputType == Enum.UserInputType.Touch then
+                local delta = input.Delta
+                if delta.Y < -0.5 then moveDir += look end
+                if delta.Y > 0.5 then moveDir -= look end
+                if delta.X > 0.5 then moveDir += right end
+                if delta.X < -0.5 then moveDir -= right end
+            end
+        end
+        if moveDir.Magnitude > 0 then
+            moveDir = moveDir.Unit * FLY_SPEED
+        end
+        flyBV.Velocity = moveDir
+        flyBG.CFrame = CFrame.new(r.Position, r.Position + look)
+    end)
+end
+
+local function teleportToPlayer(nome)
+    local alvo = Players:FindFirstChild(nome)
+    if not alvo or not alvo.Character then return false end
+    local alvoRoot = alvo.Character:FindFirstChild("HumanoidRootPart")
+    if not alvoRoot then return false end
+    local char = Player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return false end
+    char:PivotTo(CFrame.new(alvoRoot.Position + Vector3.new(0, 3, 0)))
+    return true
 end
 local function buildGUI()
     local parent = pickParent()
@@ -653,7 +760,9 @@ local function enableInvis()
     if not char then return end
     for _, part in ipairs(char:GetDescendants()) do
         if part:IsA("BasePart") or part:IsA("Decal") then
-            originalTransparency[part] = part.Transparency
+            if originalTransparency[part] == nil then
+                originalTransparency[part] = part.Transparency
+            end
             part.Transparency = 1
         end
     end
@@ -671,9 +780,12 @@ local function disableInvis()
     if invisConn then invisConn:Disconnect() invisConn = nil end
     local char = Player.Character
     if char then
-        for part, val in pairs(originalTransparency) do
-            if part and part.Parent then
-                pcall(function() part.Transparency = val end)
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("Decal") then
+                local val = originalTransparency[part]
+                if val ~= nil then
+                    pcall(function() part.Transparency = val end)
+                end
             end
         end
     end
@@ -871,6 +983,14 @@ local function buildMainPanel()
         if h then h.UseJumpPower = true h.JumpPower = v end
     end)
 
+    makeSlider("VELOCIDADE VOAR:", 20, 200, FLY_SPEED, function(v) FLY_SPEED = v end)
+
+    makeButton("VOAR: OFF", function(b)
+        flyEnabled = not flyEnabled
+        if flyEnabled then startFly() else stopFly() end
+        b.Text = "VOAR: " .. (flyEnabled and "ON" or "OFF")
+    end)
+
     makeButton("NOCLIP: OFF", function(b)
         noclipEnabled = not noclipEnabled
         if noclipEnabled then enableNoclip() else disableNoclip() end
@@ -921,6 +1041,37 @@ local function buildMainPanel()
             b.Text = "TELEPORTADO"
         else
             b.Text = "SEM PERSONAGEM"
+        end
+    end)
+
+    makeLabel("TELEPORTAR ATÉ JOGADOR:", Color3.fromRGB(200, 200, 120), 12)
+
+    local playerBox = Instance.new("TextBox")
+    local py = nextPosition(38)
+    playerBox.Size = UDim2.new(1, 0, 0, 38)
+    playerBox.Position = UDim2.fromOffset(0, py)
+    playerBox.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
+    playerBox.PlaceholderText = "Nome do jogador"
+    playerBox.Text = ""
+    playerBox.TextColor3 = Color3.new(1, 1, 1)
+    playerBox.PlaceholderColor3 = Color3.fromRGB(120, 140, 125)
+    playerBox.ClearTextOnFocus = false
+    playerBox.TextSize = 14
+    playerBox.Font = Enum.Font.Gotham
+    playerBox.ZIndex = 41
+    playerBox.Parent = content
+    corner(playerBox, 8)
+
+    makeButton("TELEPORTAR ATÉ", function(b)
+        local nome = playerBox.Text
+        if nome == "" then
+            b.Text = "DIGITE UM NOME"
+            return
+        end
+        if teleportToPlayer(nome) then
+            b.Text = "TP ✓"
+        else
+            b.Text = "JOGADOR NÃO ENCONTRADO"
         end
     end)
 
