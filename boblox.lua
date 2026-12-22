@@ -9,7 +9,7 @@ local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
 local API_URL = "https://zisdhomfkajbxaapkhkq.supabase.co/functions/v1/roblox-api"
-local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOncg_Cs4dAmhk"
+local PUBLIC_KEY = "sb_publishable_uTn_O_RPJ86eu2-z8uOnug_Cs4dAmhk"
 local SITE_URL = "https://romuloyanramos.github.io/roblox-key-system/"
 
 local requestFunction = request or http_request
@@ -142,7 +142,6 @@ local stroke = Instance.new("UIStroke")
 stroke.Color = Color3.fromRGB(45, 255, 110)
 stroke.Thickness = 2
 stroke.Parent = win
-
 local titleBar = Instance.new("Frame")
 titleBar.Name = "TitleBar"
 titleBar.Size = UDim2.new(1, 0, 0, 42)
@@ -162,6 +161,7 @@ title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.ZIndex = 42
 title.Parent = titleBar
+
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.fromOffset(32, 32)
 closeBtn.Position = UDim2.new(1, -40, 0, 5)
@@ -189,7 +189,6 @@ footer.Font = Enum.Font.Gotham
 footer.Active = true
 footer.ZIndex = 42
 footer.Parent = win
-
 local draggingWindow, dragStart, startPos
 local function attachDrag(area)
     area.InputBegan:Connect(function(input)
@@ -218,6 +217,7 @@ UserInputService.InputEnded:Connect(function(input)
         draggingWindow = false
     end
 end)
+
 local viewport = Instance.new("Frame")
 viewport.Name = "Viewport"
 viewport.Size = UDim2.new(1, -26, 1, -72)
@@ -949,7 +949,7 @@ end
                 Method = "POST",
                 Headers = {
                     ["Content-Type"] = "application/json",
-                    ["apikey"] = PUBLIC_KEY,
+                    ["apikey"] = PUBLIC_KEY
                 },
                 Body = HttpService:JSONEncode({
                     action = "verify",
@@ -958,15 +958,23 @@ end
                 })
             })
         end)
-        if not ok or not resp or not resp.Body then
-            statusLabel.Text = "Erro de conexão"
+        if not ok then
+            statusLabel.Text = "Erro: " .. tostring(resp)
+            print("[BOBLOX] request erro:", resp)
             return
         end
+        if not resp or not resp.Body then
+            statusLabel.Text = "Sem resposta"
+            print("[BOBLOX] resp vazia")
+            return
+        end
+        print("[BOBLOX] status:", resp.StatusCode)
+        print("[BOBLOX] body:", resp.Body)
         local decoded, result = pcall(function()
             return HttpService:JSONDecode(resp.Body)
         end)
         if not decoded or type(result) ~= "table" then
-            statusLabel.Text = "Resposta inválida"
+            statusLabel.Text = "Resp inválida: " .. tostring(resp.Body):sub(1, 60)
             return
         end
         if result.valid == true then
@@ -980,7 +988,8 @@ end
             buildMainPanel()
             clampScroll()
         else
-            statusLabel.Text = result.message or "Key inválida"
+            local msg = result.message or result.error or "Key inválida"
+            statusLabel.Text = tostring(msg)
         end
     end
 
@@ -1006,4 +1015,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.2 Universal com ESP carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
