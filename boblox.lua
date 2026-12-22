@@ -1,4 +1,4 @@
--- BOBLOX | v2.4
+-- BOBLOX | v2.2
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
@@ -139,7 +139,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -45, 1, 0)
 title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "BOBLOX | v2.4"
+title.Text = "BOBLOX | v2.2"
 title.TextColor3 = Color3.fromRGB(45, 255, 110)
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -337,9 +337,14 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
         if onChange then onChange(v) end
     end
     local dragging = false
+    local startX, startY
+    local isHorizontalDrag = false
     track.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
             dragging = true
+            isHorizontalDrag = false
+            startX = input.Position.X
+            startY = input.Position.Y
             local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
             apply(minVal + (maxVal - minVal) * t)
         end
@@ -347,18 +352,29 @@ local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
     UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
         if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
-        local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-        apply(minVal + (maxVal - minVal) * t)
+        local dx = math.abs(input.Position.X - startX)
+        local dy = math.abs(input.Position.Y - startY)
+        if not isHorizontalDrag and dy > 8 and dy > dx then
+            dragging = false
+            return
+        end
+        if dx > 6 then
+            isHorizontalDrag = true
+        end
+        if isHorizontalDrag then
+            local t = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+            apply(minVal + (maxVal - minVal) * t)
+        end
     end)
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
             dragging = false
+            isHorizontalDrag = false
         end
     end)
     apply(startVal)
     return c
 end
-
 local scrollY = 0
 local function clampScroll()
     local contentH = content.AbsoluteSize.Y
@@ -555,16 +571,25 @@ local function buildMainPanel()
 
     makeButton("SALVAR LOCAL", function(b)
         local root = getRoot()
-        if root then savedCFrame = root.CFrame b.Text = "LOCAL SALVO ✓"
-        else b.Text = "SEM PERSONAGEM" end
+        if root then
+            savedCFrame = root.CFrame
+            local p = root.Position
+            b.Text = string.format("SALVO: %.0f, %.0f, %.0f", p.X, p.Y, p.Z)
+        else
+            b.Text = "SEM PERSONAGEM"
+        end
     end)
 
     makeButton("TELEPORTAR", function(b)
         if not savedCFrame then b.Text = "NADA SALVO" return end
         local char = Player.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
-        if root then char:PivotTo(savedCFrame) b.Text = "TELEPORTADO ✓"
-        else b.Text = "SEM PERSONAGEM" end
+        if root then
+            char:PivotTo(savedCFrame)
+            b.Text = "TELEPORTADO"
+        else
+            b.Text = "SEM PERSONAGEM"
+        end
     end)
 
     makeButton("RESET", function(b)
@@ -572,61 +597,62 @@ local function buildMainPanel()
         currentJump = 50
         local h = getHumanoid()
         if h then h.WalkSpeed = 16 h.UseJumpPower = true h.JumpPower = 50 end
-        b.Text = "RESET APLICADO ✓"
+        b.Text = "RESET APLICADO"
     end)
 end
-local function verifyKey()
-    if authenticated then return end
-    if not requestFunction then
-        statusLabel.Text = "HTTP indisponível"
-        return
-    end
-    if keyBox.Text == "" then
-        statusLabel.Text = "Digite a Key"
-        return
-    end
-    statusLabel.Text = "Verificando..."
-    local ok, resp = pcall(function()
-        return requestFunction({
-            Url = API_URL,
-            Method = "POST",
-            Headers = {
-                ["Content-Type"] = "application/json",
-                ["apikey"] = PUBLIC_KEY,
-                ["Authorization"] = "Bearer " .. PUBLIC_KEY
-            },
-            Body = HttpService:JSONEncode({
-                action = "verify",
-                player_id = Player.Name,
-                key = keyBox.Text
+    local function verifyKey()
+        if authenticated then return end
+        if not requestFunction then
+            statusLabel.Text = "HTTP indisponível"
+            return
+        end
+        if keyBox.Text == "" then
+            statusLabel.Text = "Digite a Key"
+            return
+        end
+        statusLabel.Text = "Verificando..."
+        local ok, resp = pcall(function()
+            return requestFunction({
+                Url = API_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json",
+                    ["apikey"] = PUBLIC_KEY,
+                    ["Authorization"] = "Bearer " .. PUBLIC_KEY
+                },
+                Body = HttpService:JSONEncode({
+                    action = "verify",
+                    player_id = Player.Name,
+                    key = keyBox.Text
+                })
             })
-        })
-    end)
-    if not ok or not resp or not resp.Body then
-        statusLabel.Text = "Erro de conexão"
-        return
+        end)
+        if not ok or not resp or not resp.Body then
+            statusLabel.Text = "Erro de conexão"
+            return
+        end
+        local decoded, result = pcall(function()
+            return HttpService:JSONDecode(resp.Body)
+        end)
+        if not decoded or type(result) ~= "table" then
+            statusLabel.Text = "Resposta inválida"
+            return
+        end
+        if result.valid == true then
+            authenticated = true
+            statusLabel:Destroy()
+            keyBox:Destroy()
+            verifyBtn:Destroy()
+            getBtn:Destroy()
+            currentY = 0
+            content.Size = UDim2.new(1, 0, 0, 1)
+            buildMainPanel()
+            clampScroll()
+        else
+            statusLabel.Text = result.message or "Key inválida"
+        end
     end
-    local decoded, result = pcall(function()
-        return HttpService:JSONDecode(resp.Body)
-    end)
-    if not decoded or type(result) ~= "table" then
-        statusLabel.Text = "Resposta inválida"
-        return
-    end
-    if result.valid == true then
-        authenticated = true
-        statusLabel:Destroy()
-        keyBox:Destroy()
-        verifyBtn:Destroy()
-        getBtn:Destroy()
-        currentY = 0
-        content.Size = UDim2.new(1, 0, 0, 1)
-        buildMainPanel()
-        clampScroll()
-    else
-        statusLabel.Text = result.message or "Key inválida"
-    end
-end
+
     verifyBtn = makeButton("VERIFICAR KEY", nil)
     getBtn = makeButton("GET KEY", nil)
     verifyBtn.MouseButton1Click:Connect(verifyKey)
@@ -649,4 +675,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.4 Universal carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
