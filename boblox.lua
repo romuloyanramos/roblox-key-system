@@ -1105,7 +1105,7 @@ local function buildGUI()
 
     makeButton("ANTI-AFK: OFF", function(b)
         antiAfkEnabled = not antiAfkEnabled
-            makeButton("ANTI-AFK: OFF", function(b)
+        if     makeButton("ANTI-AFK: OFF", function(b)
         antiAfkEnabled = not antiAfkEnabled
         if antiAfkEnabled then enableAntiAfk() else disableAntiAfk() end
         b.Text = "ANTI-AFK: " .. (antiAfkEnabled and "ON" or "OFF")
