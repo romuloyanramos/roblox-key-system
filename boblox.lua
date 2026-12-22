@@ -1,4 +1,4 @@
--- BOBLOX | v2.2.1
+-- BOBLOX | v2.3
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
@@ -111,7 +111,7 @@ win.Size = UDim2.fromOffset(300, 400)
 win.Position = UDim2.new(0.5, -150, 0.5, -200)
 win.BackgroundColor3 = Color3.fromRGB(10, 13, 11)
 win.Active = true
-win.ClipsDescendants = false
+win.ClipsDescendants = true
 win.ZIndex = 40
 win.Parent = gui
 corner(win, 12)
@@ -126,7 +126,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -45, 1, 0)
 title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "BOBLOX | v2.2.1"
+title.Text = "BOBLOX | v2.3"
 title.TextColor3 = Color3.fromRGB(45, 255, 110)
 title.TextSize = 19
 title.Font = Enum.Font.GothamBold
@@ -189,51 +189,53 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
-local viewport = Instance.new("Frame")
-viewport.Size = UDim2.new(1, -26, 1, -72)
-viewport.Position = UDim2.fromOffset(10, 46)
-viewport.BackgroundTransparency = 1
-viewport.ClipsDescendants = false
-viewport.Active = true
-viewport.Parent = win
-
-local content = Instance.new("Frame")
-content.Size = UDim2.new(1, 0, 0, 1000)
+local content = Instance.new("ScrollingFrame")
+content.Size = UDim2.new(1, -20, 1, -72)
+content.Position = UDim2.fromOffset(10, 46)
 content.BackgroundTransparency = 1
-content.Parent = viewport
+content.BorderSizePixel = 0
+content.CanvasSize = UDim2.new(0, 0, 0, 0)
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+content.ScrollBarThickness = 6
+content.ScrollBarImageColor3 = Color3.fromRGB(45, 255, 110)
+content.ScrollingDirection = Enum.ScrollingDirection.Y
+content.Active = true
+content.ZIndex = 41
+content.Parent = win
 
-local currentY = 0
-local function nextPosition(h)
-    local y = currentY
-    currentY = currentY + h + 8
-    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1000))
-    return y
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 8)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = content
+local orderCounter = 0
+local function nextOrder()
+    orderCounter = orderCounter + 1
+    return orderCounter
 end
+
 local function makeLabel(text, color, size)
-    local y = nextPosition(28)
     local l = Instance.new("TextLabel")
     l.Size = UDim2.new(1, 0, 0, 28)
-    l.Position = UDim2.fromOffset(0, y)
     l.BackgroundTransparency = 1
     l.Text = text
     l.TextColor3 = color or Color3.fromRGB(45, 255, 110)
     l.TextSize = size or 14
     l.Font = Enum.Font.Gotham
+    l.LayoutOrder = nextOrder()
     l.Parent = content
     return l
 end
 
 local function makeButton(text, callback)
-    local y = nextPosition(42)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, 0, 0, 42)
-    b.Position = UDim2.fromOffset(0, y)
     b.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
     b.Text = text
     b.TextColor3 = Color3.fromRGB(45, 255, 110)
     b.TextSize = 14
     b.Font = Enum.Font.GothamBold
     b.Active = true
+    b.LayoutOrder = nextOrder()
     b.Parent = content
     corner(b, 8)
     if callback then
@@ -243,11 +245,10 @@ local function makeButton(text, callback)
 end
 
 local function makeSlider(labelText, minVal, maxVal, startVal, onChange)
-    local y = nextPosition(64)
     local c = Instance.new("Frame")
     c.Size = UDim2.new(1, 0, 0, 64)
-    c.Position = UDim2.fromOffset(0, y)
     c.BackgroundColor3 = Color3.fromRGB(20, 45, 28)
+    c.LayoutOrder = nextOrder()
     c.Parent = content
     corner(c, 8)
     local l = Instance.new("TextLabel")
@@ -356,9 +357,7 @@ end
 local statusLabel = makeLabel("Aguardando Key...", Color3.fromRGB(45, 255, 110), 14)
 
 local keyBox = Instance.new("TextBox")
-local ky = nextPosition(38)
 keyBox.Size = UDim2.new(1, 0, 0, 38)
-keyBox.Position = UDim2.fromOffset(0, ky)
 keyBox.BackgroundColor3 = Color3.fromRGB(25, 30, 27)
 keyBox.PlaceholderText = "Digite sua Key"
 keyBox.Text = ""
@@ -367,6 +366,7 @@ keyBox.PlaceholderColor3 = Color3.fromRGB(120, 140, 125)
 keyBox.ClearTextOnFocus = false
 keyBox.TextSize = 14
 keyBox.Font = Enum.Font.Gotham
+keyBox.LayoutOrder = nextOrder()
 keyBox.Parent = content
 corner(keyBox, 8)
 
@@ -485,8 +485,6 @@ local function verifyKey()
         keyBox:Destroy()
         verifyBtn:Destroy()
         getBtn:Destroy()
-        currentY = 0
-        content.Size = UDim2.new(1, 0, 0, 1000)
         buildMainPanel()
     else
         statusLabel.Text = result.message or "Key inválida"
@@ -501,7 +499,6 @@ end
         end)
         statusLabel.Text = "Link da Key copiado"
     end)
-    content.Size = UDim2.new(1, 0, 0, math.max(currentY, 1000))
 end
 buildGUI()
 
@@ -514,4 +511,4 @@ task.spawn(function()
     end
 end)
 
-print("[BOBLOX] v2.2.1 Universal carregado | Desenvolvedor Tom")
+print("[BOBLOX] v2.3 Universal carregado | Desenvolvedor Tom")
