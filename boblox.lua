@@ -51,6 +51,24 @@ local currentSpeed = 16
 local currentJump = 50
 local originalTransparency = {}
 local gui, orb, win, espWindow, tpWindow
+
+local function saveKeyToDisk(key)
+    pcall(function()
+        if writefile then
+            writefile("boblox_key.txt", key)
+        end
+    end)
+end
+
+local function loadKeyFromDisk()
+    local key = nil
+    pcall(function()
+        if readfile and isfile and isfile("boblox_key.txt") then
+            key = readfile("boblox_key.txt")
+        end
+    end)
+    return key
+end
 local function pickParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -90,6 +108,14 @@ local function stopFly()
             end
         end)
     end
+    local char = Player.Character
+    if char then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                pcall(function() part.CanCollide = true end)
+            end
+        end
+    end
 end
 
 local function startFly()
@@ -98,6 +124,12 @@ local function startFly()
     local hum  = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum then return end
     stopFly()
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = false
+        end
+    end
+    hum.PlatformStand = true
     flyBV = Instance.new("BodyVelocity")
     flyBV.Name = "BOBLOX_FLY"
     flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
@@ -132,12 +164,19 @@ local function startFly()
             flyBG.CFrame = r.CFrame
             flyBG.Parent = r
         end
+        for _, part in ipairs(c:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+        if not h.PlatformStand then
+            h.PlatformStand = true
+        end
         local cam = workspace.CurrentCamera
         local look = cam.CFrame.LookVector
         local right = cam.CFrame.RightVector
         local up = Vector3.new(0, 1, 0)
         local moveDir = Vector3.zero
-
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += look end
         if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= look end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += right end
@@ -145,12 +184,10 @@ local function startFly()
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += up end
         if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
             or UserInputService:IsKeyDown(Enum.KeyCode.C) then moveDir -= up end
-
         local hd = h.MoveDirection
         if hd and hd.Magnitude > 0.1 then
             moveDir += hd
         end
-
         for _, input in ipairs(UserInputService:GetKeysPressed()) do
             if input.UserInputType == Enum.UserInputType.Touch then
                 local delta = input.Delta
@@ -160,7 +197,6 @@ local function startFly()
                 if delta.X < -0.5 then moveDir -= right end
             end
         end
-
         if moveDir.Magnitude > 0 then
             moveDir = moveDir.Unit * FLY_SPEED
         end
@@ -802,26 +838,84 @@ end
 
 local function enableGodMode()
     if godConn then return end
+    local h = getHumanoid()
+    if h then
+        pcall(function()
+            h.MaxHealth = 1e9
+            h.Health = 1e9
+        end)
+    end
+    local char = Player.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if not hum:FindFirstChild("BOBLOX_GOD") then
+                local god = Instance.new("BoolValue")
+                god.Name = "BOBLOX_GOD"
+                god.Value = true
+                god.Parent = hum
+            end
+        end
+    end
     godConn = RunService.Heartbeat:Connect(function()
-        local h = getHumanoid()
-        if h then pcall(function() h.MaxHealth = 1e9 h.Health = 1e9 end) end
+        if not godModeEnabled then return end
+        local c = Player.Character
+        if not c then return end
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum then
+            pcall(function()
+                if hum.MaxHealth < 1e9 then hum.MaxHealth = 1e9 end
+                if hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
+            end)
+        end
     end)
 end
 local function disableGodMode()
     if godConn then godConn:Disconnect() godConn = nil end
-    local h = getHumanoid()
-    if h then pcall(function() h.MaxHealth = 100 h.Health = 100 end) end
+    local char = Player.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            pcall(function()
+                local flag = hum:FindFirstChild("BOBLOX_GOD")
+                if flag then flag:Destroy() end
+                hum.MaxHealth = 100
+                hum.Health = 100
+            end)
+        end
+    end
 end
 
 local function enableAutoRespawn()
     if autoRespawnConn then return end
     autoRespawnConn = RunService.Heartbeat:Connect(function()
-        local h = getHumanoid()
-        if h and h.Health <= 0 then pcall(function() Player:LoadCharacter() end) end
+        if not autoRespawnEnabled then return end
+        local c = Player.Character
+        if not c then
+            pcall(function() Player:LoadCharacter() end)
+            return
+        end
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health <= 0 then
+            pcall(function() Player:LoadCharacter() end)
+            task.wait(0.5)
+            local c2 = Player.Character
+            if c2 then
+                local hum2 = c2:FindFirstChildOfClass("Humanoid")
+                if hum2 and hum2.Health <= 0 then
+                    pcall(function()
+                        hum2.Health = hum2.MaxHealth
+                    end)
+                end
+            end
+        end
     end)
 end
 local function disableAutoRespawn()
-    if autoRespawnConn then autoRespawnConn:Disconnect() autoRespawnConn = nil end
+    if autoRespawnConn then
+        autoRespawnConn:Disconnect()
+        autoRespawnConn = nil
+    end
 end
 
 local function enableAntiAfk()
@@ -951,7 +1045,6 @@ local espDistBtn = makeEspBtn("ESP DISTÂNCIA: OFF", function(b)
 end)
 espDistBtn.Position = UDim2.fromOffset(10, 176)
 
--- Janela Teleport Player
 tpWindow = Instance.new("Frame")
 tpWindow.Name = "TeleportWindow"
 tpWindow.Size = UDim2.fromOffset(260, 380)
@@ -1206,6 +1299,7 @@ end
         end
         if result.valid == true then
             authenticated = true
+            saveKeyToDisk(keyBox.Text)
             statusLabel:Destroy()
             keyBox:Destroy()
             verifyBtn:Destroy()
@@ -1241,5 +1335,16 @@ task.spawn(function()
         end
     end
 end)
+
+local autoKey = loadKeyFromDisk()
+if autoKey and autoKey ~= "" then
+    task.spawn(function()
+        task.wait(1)
+        if not authenticated and keyBox and verifyBtn then
+            keyBox.Text = autoKey
+            verifyBtn.MouseButton1Click:Fire()
+        end
+    end)
+end
 
 print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
