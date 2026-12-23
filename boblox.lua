@@ -52,10 +52,18 @@ local currentJump = 50
 local originalTransparency = {}
 local gui, orb, win, espWindow, tpWindow
 
+local KEY_FILE = "boblox_key.txt"
+
 local function saveKeyToDisk(key)
+    if not key or key == "" then return end
     pcall(function()
         if writefile then
-            writefile("boblox_key.txt", key)
+            writefile(KEY_FILE, key)
+        end
+    end)
+    pcall(function()
+        if setclipboard then
+            setclipboard(key)
         end
     end)
 end
@@ -63,10 +71,18 @@ end
 local function loadKeyFromDisk()
     local key = nil
     pcall(function()
-        if readfile and isfile and isfile("boblox_key.txt") then
-            key = readfile("boblox_key.txt")
+        if readfile and isfile and isfile(KEY_FILE) then
+            key = readfile(KEY_FILE)
         end
     end)
+    if (not key or key == "") and getclipboard then
+        pcall(function()
+            key = getclipboard()
+        end)
+    end
+    if key then
+        key = key:gsub("%s+", "")
+    end
     return key
 end
 local function pickParent()
@@ -1325,7 +1341,19 @@ end
     end)
     clampScroll()
 end
+local pendingAutoKey = loadKeyFromDisk()
+
 buildGUI()
+
+if pendingAutoKey and pendingAutoKey ~= "" then
+    task.spawn(function()
+        task.wait(1.5)
+        if not authenticated and keyBox and verifyBtn then
+            keyBox.Text = pendingAutoKey
+            verifyBtn.MouseButton1Click:Fire()
+        end
+    end)
+end
 
 task.spawn(function()
     while true do
@@ -1335,16 +1363,5 @@ task.spawn(function()
         end
     end
 end)
-
-local autoKey = loadKeyFromDisk()
-if autoKey and autoKey ~= "" then
-    task.spawn(function()
-        task.wait(1)
-        if not authenticated and keyBox and verifyBtn then
-            keyBox.Text = autoKey
-            verifyBtn.MouseButton1Click:Fire()
-        end
-    end)
-end
 
 print("[BOBLOX] v2.2 Universal carregado | Desenvolvedor Tom")
